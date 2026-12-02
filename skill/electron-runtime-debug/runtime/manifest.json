@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "skillVersion": "1.9.0",
+  "skillVersion": "2.0.0",
   "mcpVersion": "0.9.1",
   "entry": "server.cjs",
-  "sourceDigest": "e82aa57650b39d0fdd1c1bab7fd9ed216b4a4d2f88b087e122934161a4aa9e85",
+  "sourceDigest": "9bf965aa2fa5f79cb480f15d8505e0b3e7860644cc03359a29db19d924f14d32",
   "files": {
     "launch.cjs": "ac2968250972cff3e35eab0a2dfddc59bbb5181703ab33df6d4a797a2660cb88",
     "server.cjs": "5f65ba94b25a1d329170041f3713f27935d43e02ab3217012c794a630c34c1d2",

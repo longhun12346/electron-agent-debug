@@ -13,7 +13,7 @@
 ## 详细描述
 
 <!-- detail:start -->
-# Electron Agent Debug
+# Electron Runtime Debug
 
 验证 Electron 改动是否生效：读主进程与 renderer 日志，求值、截图、点击输入；原生模块（koffi、N-API `.node`）返回值不对或本地发生可复现崩溃时，可从 JS 调用一路跟到原生断点。
 
@@ -94,7 +94,7 @@
 
 被诊断的应用要带 --inspect 和 --remote-debugging-port 启动；electron-vite、Electron Forge 等各启动方式怎么传参，见 Skill 的 references/launch.md。
 
-版本：Skill 1.9.0（MCP 0.9.1），变更记录见包内 VERSION.md；许可证 MIT；源码与发布说明：https://github.com/longhun12346/electron-agent-debug
+版本：electron-runtime-debug（原名 electron-debug），Skill 2.0.0（MCP 0.9.1），变更记录见包内 VERSION.md；许可证 MIT；源码与发布说明：https://github.com/longhun12346/electron-agent-debug
 
 ## 故障排除
 ### attach 连不上，或某个通道不可用

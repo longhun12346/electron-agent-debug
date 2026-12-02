@@ -10,7 +10,7 @@ MCP Server 要求 Node.js 20 或更高版本。安装完整 Skill 包，核对�
 node <absolute-skill-directory>/runtime/launch.cjs --verify
 ```
 
-校验通过后，把同一个 `runtime/launch.cjs` 入口配置为宿主的 stdio Server。随包 JavaScript bundle 已包含运行依赖，正常使用不需要下载源码、安装依赖或构建 MCP。不想修改宿主配置时，可改用 `node <absolute-skill-directory>/runtime/launch.cjs --run` 批处理模式，从 stdin 传入 JSON 工具调用数组。来源证明、完整性边界、批处理格式和升级步骤见 [随包接入说明](../skill/electron-debug/references/mcp-setup.md)。
+校验通过后，把同一个 `runtime/launch.cjs` 入口配置为宿主的 stdio Server。随包 JavaScript bundle 已包含运行依赖，正常使用不需要下载源码、安装依赖或构建 MCP。不想修改宿主配置时，可改用 `node <absolute-skill-directory>/runtime/launch.cjs --run` 批处理模式，从 stdin 传入 JSON 工具调用数组。来源证明、完整性边界、批处理格式和升级步骤见 [随包接入说明](../skill/electron-runtime-debug/references/mcp-setup.md)。
 
 独立源码构建仅供贡献者开发，见 [开发说明](../CONTRIBUTING.md)；不是已安装 Skill 的接入或自动恢复路径。
 
@@ -18,7 +18,7 @@ node <absolute-skill-directory>/runtime/launch.cjs --verify
 
 完整 Skill 目录可以按 Agent 宿主支持的方式全局安装，也可以只放在某个项目中使用。两种方式均包含随包 MCP，但不会自动配置或启动 Server（Claude Code 插件除外，它会同时注册 MCP）。
 
-全局安装适合希望所有 Electron 项目都遵守同一套诊断流程的场景。使用者将 `skill/electron-debug` 完整目录复制或链接到当前 Agent 宿主的全局 Skill 目录，再按宿主要求启用或刷新 Skill。全局目录、命名方式和刷新入口由宿主决定，本项目不假设固定路径。
+全局安装适合希望所有 Electron 项目都遵守同一套诊断流程的场景。使用者将 `skill/electron-runtime-debug` 完整目录复制或链接到当前 Agent 宿主的全局 Skill 目录，再按宿主要求启用或刷新 Skill。全局目录、命名方式和刷新入口由宿主决定，本项目不假设固定路径。
 
 项目级安装适合只希望单个项目启用，或需要随项目固定 Skill 版本的场景。使用者将完整 Skill 目录放入项目采用的 Skill 目录，并按宿主规则加载入口 `SKILL.md`，或在项目级 `AGENTS.md`、instructions 或等效规则中引用入口。Agent 进入该项目时应主动加载它。
 
@@ -30,14 +30,14 @@ node <absolute-skill-directory>/runtime/launch.cjs --verify
 
 | 宿主 | 用户级（所有项目） | 项目级 | 说明 |
 | --- | --- | --- | --- |
-| Claude Code | `~/.claude/skills/electron-debug/` | `<项目>/.claude/skills/electron-debug/` | `description` 最多 1,024 字符（开放标准），本 Skill 744 字符；已装 Skill 很多时描述会被截断，可用 `/doctor`、`/skill-doctor` 查看。见 [Skills 文档](https://code.claude.com/docs/en/skills) |
-| Codex | `~/.agents/skills/electron-debug/` | `<项目>/.agents/skills/electron-debug/`（从工作目录向上到仓库根都会扫描） | 要求 `SKILL.md` 有 `name` 和 `description`；初始列表占上下文的 2%（窗口未知时 8,000 字符），空间不够时先截短描述，再丢弃部分 Skill；`$electron-debug` 可显式调用。见 [Codex Skills 文档](https://learn.chatgpt.com/docs/build-skills) |
-| pi | `~/.agents/skills/electron-debug/` | `<项目>/.agents/skills/electron-debug/` | 见 [pi Skills 文档](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) |
-| DeepSeek Harness（dsh） | `~/.dsh/skills/electron-debug/` 或 `~/.agents/skills/electron-debug/` | `<项目>/.dsh/skills/electron-debug/` 或 `<项目>/.agents/skills/electron-debug/` | 项目根是离工作目录最近的带 `.git` 的上级目录。见 [skill-filesystem README](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md) |
+| Claude Code | `~/.claude/skills/electron-runtime-debug/` | `<项目>/.claude/skills/electron-runtime-debug/` | `description` 最多 1,024 字符（开放标准）；已装 Skill 很多时描述会被截断，可用 `/doctor`、`/skill-doctor` 查看。见 [Skills 文档](https://code.claude.com/docs/en/skills) |
+| Codex | `~/.agents/skills/electron-runtime-debug/` | `<项目>/.agents/skills/electron-runtime-debug/`（从工作目录向上到仓库根都会扫描） | 要求 `SKILL.md` 有 `name` 和 `description`；初始列表占上下文的 2%（窗口未知时 8,000 字符），空间不够时先截短描述，再丢弃部分 Skill；`$electron-runtime-debug` 可显式调用。见 [Codex Skills 文档](https://learn.chatgpt.com/docs/build-skills) |
+| pi | `~/.agents/skills/electron-runtime-debug/` | `<项目>/.agents/skills/electron-runtime-debug/` | 见 [pi Skills 文档](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) |
+| DeepSeek Harness（dsh） | `~/.dsh/skills/electron-runtime-debug/` 或 `~/.agents/skills/electron-runtime-debug/` | `<项目>/.dsh/skills/electron-runtime-debug/` 或 `<项目>/.agents/skills/electron-runtime-debug/` | 项目根是离工作目录最近的带 `.git` 的上级目录。见 [skill-filesystem README](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md) |
 
 本 Skill 的 frontmatter 只用开放标准里的字段（`name`、`description`、`license`、`compatibility`），用官方的 `skills-ref validate` 校验通过，不依赖宿主对未知字段的处理。触发条件和例句都写在 `description` 里；Claude Code 专用的 `when_to_use` 字段已经去掉，因为它不在开放标准里，严格的校验器会报错。
 
-各宿主的注册命令见[随包接入说明](../skill/electron-debug/references/mcp-setup.md)的宿主表；下一节只给通用写法和 Codex 的 TOML。
+各宿主的注册命令见[随包接入说明](../skill/electron-runtime-debug/references/mcp-setup.md)的宿主表；下一节只给通用写法和 Codex 的 TOML。
 
 除 Claude Code 插件（见 README）外，仓库没有跨宿主的 Skill 安装器或自动注册机制。安装完成后，如果 `electron_*` 工具还不可见，需要单独配置 MCP（先征得用户同意），并通过 `initialize`、`tools/list` 或宿主等价界面确认 10 个工具可见（attach、status、targets、logs、evaluate、wait_for、screenshot、dom_snapshot、click、type）。
 
@@ -84,7 +84,7 @@ Skill 文件随仓库提供不代表宿主已经自动注册 MCP。Agent 宿主�
 MCP 接入和 Skill 加载是两个步骤：
 
 1. 宿主启动 `electron-agent-debug` MCP Server。
-2. Agent 读取 [Electron Debug Skill](../skill/electron-debug/SKILL.md)，或者由项目级 instructions、`AGENTS.md` 或等效规则加载它。
+2. Agent 读取 [Electron Debug Skill](../skill/electron-runtime-debug/SKILL.md)，或者由项目级 instructions、`AGENTS.md` 或等效规则加载它。
 
 如果宿主能调用 MCP 但没有加载 Skill，Agent 仍需要主动遵守本文件规定的前提检查、诊断顺序和 `PASS`、`FAIL`、`BLOCKED` 规则。
 
@@ -135,7 +135,7 @@ ELECTRON_DEBUG_ALLOW_EVAL=<optional; 0, false, off, no or disabled disables eval
 
 ## 诊断顺序
 
-Agent 完成编码后，按 [Electron Debug Skill](../skill/electron-debug/SKILL.md) 选择诊断范围：
+Agent 完成编码后，按 [Electron Debug Skill](../skill/electron-runtime-debug/SKILL.md) 选择诊断范围：
 
 1. 写明预期行为和可观察的回归操作。
 2. 使用项目已有命令启动 Electron，再用实际 endpoint 调用 `electron_attach`。

@@ -20,7 +20,7 @@ const names = requested === "all" ? scenarioNames : [requested];
 for (const name of names) assert.ok(scenarios[name], `unknown scenario: ${requested}\n${usage}`);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const skill = await readFile(path.join(root, "skill/electron-debug/SKILL.md"), "utf8");
+const skill = await readFile(path.join(root, "skill/electron-runtime-debug/SKILL.md"), "utf8");
 const version = (await promisify(execFile)(executable, ["--version"], { timeout: 10_000 })).stdout.trim();
 
 // On Windows the MCP relay or Electron can still hold a handle on the trace directory for a moment after the host
@@ -57,15 +57,15 @@ async function runScenario(name) {
     let args;
     if (host === "claude") {
       const config = path.join(temporary, "mcp-config.json");
-      await writeFile(config, JSON.stringify({ mcpServers: { "electron-debug": server } }));
+      await writeFile(config, JSON.stringify({ mcpServers: { "electron-runtime-debug": server } }));
       args = ["--print", "--strict-mcp-config", "--mcp-config", config,
         "--setting-sources", "", "--no-session-persistence", "--tools", "",
-        "--allowedTools", allTools.map((tool) => `mcp__electron-debug__${tool}`).join(","),
+        "--allowedTools", allTools.map((tool) => `mcp__electron-runtime-debug__${tool}`).join(","),
         "--output-format", "stream-json", "--verbose", prompt];
     } else {
       // Pre-authorize only this test server's tools for the noninteractive run.
       // This command-line override does not change the user's saved MCP policy.
-      const toml = `{electron-debug={command=${JSON.stringify(server.command)},args=${JSON.stringify(server.args)},default_tools_approval_mode="approve",env={${Object.entries(server.env).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(",")}}}}`;
+      const toml = `{electron-runtime-debug={command=${JSON.stringify(server.command)},args=${JSON.stringify(server.args)},default_tools_approval_mode="approve",env={${Object.entries(server.env).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(",")}}}}`;
       args = ["exec", "--ephemeral", "--skip-git-repo-check", "--json", "-C", temporary,
         "-c", `mcp_servers=${toml}`, "-c", 'approval_policy="never"', "-s", "read-only", prompt];
     }

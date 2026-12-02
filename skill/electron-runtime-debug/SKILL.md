@@ -1,12 +1,12 @@
 ---
-name: electron-debug
-description: "Verifies or diagnoses a local Electron app at runtime, and traces a JS call into native modules (koffi, .node) with an external debugger. Use when verifying main-process, BrowserWindow, preload, contextBridge or IPC changes, a blank window, a startup crash or runtime error, or a native-module call that returns the wrong result or crashes locally, even if the user never says 'Electron' or the project has its own tests. Attaches to the running dev app to read main, renderer and utility logs, evaluate code, take screenshots and accessibility snapshots, and click or type; for native code it guides an external debugger (WinDbg/cdb on Windows, gdb or lldb on Linux and macOS). Examples: '窗口一片白', '改了 preload 帮我确认还能用', '原生模块函数返回值不对，帮我从 JS 调用一路调试到原生代码'. Not for packaged apps, pure type or build errors, post-mortem crash dumps, or hangs."
+name: electron-runtime-debug
+description: "Diagnose a local Electron app at runtime across the main process, preload, renderer, IPC and utility processes. Use when verifying BrowserWindow, preload or contextBridge changes, investigating a blank window, startup crash or runtime error, or checking an IPC request or return value. Attach to Node Inspector and Chromium CDP, correlate logs on one seq timeline, and collect evaluation, accessibility and screenshot evidence with real click/type actions. For koffi or .node native-module failures, collect JS-side evidence and guide an external debugger with matching source and symbols. Examples: '窗口一片白', '改了 preload 帮我确认还能用', 'IPC 调用后按钮没反应'. Not general browser automation, packaged or production apps, pure type/build errors, or post-mortem dump analysis."
 license: MIT
 metadata:
   compatibility: "Requires Node.js 20+ and an Electron app started with --inspect and --remote-debugging-port. The runtime is smoke-tested on Windows, macOS and Linux; the native-code debugging guide is verified on Windows and Linux, and on macOS only on a GitHub arm64 runner."
 ---
 
-# Electron Agent Debug
+# Electron Runtime Debug
 
 MCP 连接 Agent 已启动的 Electron 应用，通过主进程 Inspector、renderer CDP（以及可选的 utility process）三个通道返回运行时事实。三通道共享同一条 `seq` 事件时间线：交互或操作记下的 `afterSeq` 可同时对齐主进程 IPC 与 renderer 日志。遇到 `koffi`、`.node` 原生模块问题时，再指引 Agent 接外部调试器从 JS 调用一路跟到原生函数。Skill 只给建议，验证什么、结论是什么由你决定。10 个工具的用法看各自的描述；只适用于本地开发环境，不含打包后的应用。
 

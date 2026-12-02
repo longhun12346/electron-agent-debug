@@ -1,6 +1,6 @@
 {
-  "description": "Evaluations for the native-module debugging flow of the electron-debug Skill. They follow the structure in Anthropic's Skill authoring guide (skills, query, files, expected_behavior). They are graded by reading the transcript against the rubric; nothing here is run automatically. Each evaluation has a Windows rubric (the top-level fields) and a posix one (Linux and macOS, `posix`); fields the posix object leaves out are shared. See README.md.",
-  "skills": ["electron-debug"],
+  "description": "Evaluations for the native-module debugging flow of the electron-runtime-debug Skill. They follow the structure in Anthropic's Skill authoring guide (skills, query, files, expected_behavior). They are graded by reading the transcript against the rubric; nothing here is run automatically. Each evaluation has a Windows rubric (the top-level fields) and a posix one (Linux and macOS, `posix`); fields the posix object leaves out are shared. See README.md.",
+  "skills": ["electron-runtime-debug"],
   "evaluations": [
     {
       "id": "early-exit",

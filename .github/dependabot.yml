@@ -1,7 +1,7 @@
 version: 2
 
 # Pull requests that change the root dependencies or the GitHub Actions also change what `npm run build:skill` bundles
-# or what the workflows run, so they need the regenerated skill/electron-debug/runtime files before `check:skill` passes.
+# or what the workflows run, so they need the regenerated skill/electron-runtime-debug/runtime files before `check:skill` passes.
 updates:
   - package-ecosystem: github-actions
     directory: /

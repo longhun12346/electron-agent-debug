@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-root = Path(__file__).resolve().parent.parent / "skill" / "electron-debug"
+root = Path(__file__).resolve().parent.parent / "skill" / "electron-runtime-debug"
 if len(sys.argv) != 2:
     raise SystemExit("usage: package-skill.py <output.zip>")
 destination = Path(sys.argv[1]).resolve()
@@ -16,7 +16,7 @@ with ZipFile(destination, "w", compression=ZIP_DEFLATED, compresslevel=9) as arc
             raise SystemExit(f"symlink not allowed in release package: {source.name}")
         if not source.is_file():
             continue
-        name = "electron-debug/" + source.relative_to(root).as_posix()
+        name = "electron-runtime-debug/" + source.relative_to(root).as_posix()
         info = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
         info.create_system = 3
         info.compress_type = ZIP_DEFLATED

@@ -1,6 +1,6 @@
 # 原生模块调试评估
 
-用来衡量 electron-debug Skill 的原生模块调试流程（`references/native.md`、`native-startup.md`）。它不在 CI 里运行。里面有三个故意写错的原生函数、一个调用它们的最小 Electron 应用，和三条评估。
+用来衡量 electron-runtime-debug Skill 的原生模块调试流程（`references/native.md`、`native-startup.md`）。它不在 CI 里运行。里面有三个故意写错的原生函数、一个调用它们的最小 Electron 应用，和三条评估。
 
 ## 内容
 

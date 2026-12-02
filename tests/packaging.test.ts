@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { access, cp, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
@@ -50,13 +50,20 @@ test("keeps the repository package layout compatible with skills.sh", async () =
   ) as { paths?: unknown };
   assert.deepEqual(skillsConfig.paths, ["./skill"]);
 
-  const skillPath = path.join(root, "skill", "electron-debug", "SKILL.md");
+  const skillPath = path.join(root, "skill", "electron-runtime-debug", "SKILL.md");
   const skill = await readFile(skillPath, "utf8");
   const frontmatter = skill.match(/^---\r?\n([\s\S]*?)\r?\n---/u)?.[1] ?? "";
 
-  assert.match(frontmatter, /^name:\s*electron-debug\s*$/mu);
+  assert.match(frontmatter, /^name:\s*electron-runtime-debug\s*$/mu);
   assert.match(frontmatter, /^description:\s*.+$/mu);
   assert.match(frontmatter, /^license:\s*MIT\s*$/mu);
+  await assert.rejects(access(path.join(root, "skill", "electron-debug")), /ENOENT/u,
+    "the old name must not remain discoverable as a duplicate Skill");
+  const marketplace = JSON.parse(await readFile(path.join(root, ".claude-plugin/marketplace.json"), "utf8"));
+  const plugin = marketplace.plugins.find((entry: { name: string }) => entry.name === "electron-runtime-debug");
+  assert.ok(plugin, "the plugin must use the renamed Skill");
+  assert.equal(path.resolve(root, plugin.source), path.dirname(skillPath));
+  assert.ok(plugin.mcpServers["electron-agent-debug"], "renaming the Skill must not rename the MCP server");
 });
 
 test("archived Skill works in isolated project and global installation layouts", async (t) => {
@@ -65,15 +72,15 @@ test("archived Skill works in isolated project and global installation layouts",
   // Name the archive relative to cwd: GNU tar reads a drive-letter path such as C:\... as host:file.
   const archive = "skill.tar";
   const tar = (args: string[]) => execFileAsync("tar", args, { cwd: temporary });
-  const source = path.join(root, "skill", "electron-debug");
-  await tar(["-cf", archive, "-C", path.dirname(source), "electron-debug"]);
+  const source = path.join(root, "skill", "electron-runtime-debug");
+  await tar(["-cf", archive, "-C", path.dirname(source), "electron-runtime-debug"]);
   const sourceFiles = await filesAt(source);
   assert.ok(sourceFiles.includes(path.join("references", "mcp-setup.md")));
   for (const layout of ["project/.agents/skills", "isolated-global/skills"]) {
     const destination = path.join(temporary, layout);
     await mkdir(destination, { recursive: true });
     await tar(["-xf", archive, "-C", destination]);
-    const installed = path.join(destination, "electron-debug");
+    const installed = path.join(destination, "electron-runtime-debug");
     assert.deepEqual(await filesAt(installed), sourceFiles);
     for (const file of sourceFiles) {
       assert.deepEqual(await readFile(path.join(installed, file)), await readFile(path.join(source, file)));
@@ -135,7 +142,7 @@ test("runtime integrity errors stop before executing the bundled server", { time
   const temporary = await mkdtemp(path.join(tmpdir(), "electron runtime integrity "));
   t.after(() => rm(temporary, { recursive: true, force: true }));
   const installed = path.join(temporary, "skill");
-  await cp(path.join(root, "skill/electron-debug"), installed, { recursive: true });
+  await cp(path.join(root, "skill/electron-runtime-debug"), installed, { recursive: true });
   const launcher = path.join(installed, "runtime/launch.cjs");
   const result = await execFileAsync(process.execPath, [launcher, "--verify"], {
     cwd: temporary, timeout: 3_000, env: { ...process.env, NODE_OPTIONS: "", NODE_PATH: "" },

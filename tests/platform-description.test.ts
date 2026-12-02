@@ -18,12 +18,12 @@ test("the platform description fits its limits and states the real tool count an
   assert.ok(brief.length > 0 && [...brief].length <= 100, `brief description must be 1-100 characters, got ${[...brief].length}`);
   assert.ok(detail.includes(`${allTools.length} 个工具`),
     `the description must say ${allTools.length} 个工具 (the server registers ${allTools.length})`);
-  assert.ok(read("skill/electron-debug/SKILL.md").includes(`${allTools.length} 个工具`),
+  assert.ok(read("skill/electron-runtime-debug/SKILL.md").includes(`${allTools.length} 个工具`),
     "SKILL.md must state the same tool count");
   const engines = (JSON.parse(read("package.json")) as { engines: { node: string } }).engines.node;
   const major = /(\d+)/u.exec(engines)?.[1];
   assert.ok(detail.includes(`Node.js ${major} 或更高版本`), `the description must require Node.js ${major}`);
-  const manifest = JSON.parse(read("skill/electron-debug/runtime/manifest.json")) as { skillVersion: string; mcpVersion: string };
+  const manifest = JSON.parse(read("skill/electron-runtime-debug/runtime/manifest.json")) as { skillVersion: string; mcpVersion: string };
   assert.ok(detail.includes(`Skill ${manifest.skillVersion}（MCP ${manifest.mcpVersion}）`),
     `the description must name Skill ${manifest.skillVersion} and MCP ${manifest.mcpVersion}`);
 });

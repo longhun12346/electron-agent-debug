@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const fakeApp = path.join(here, "helpers", "fake-electron-app.cjs");
-const launcher = path.join(root, "skill", "electron-debug", "runtime", "launch.cjs");
+const launcher = path.join(root, "skill", "electron-runtime-debug", "runtime", "launch.cjs");
 
 interface BatchOutput {
   ok: boolean;

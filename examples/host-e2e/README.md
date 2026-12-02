@@ -47,7 +47,7 @@ node examples/host-e2e/smoke.mjs claude <absolute-claude-executable> --scenario 
 
 `tests/host-scenarios.test.ts` 检查每个场景都会拒绝空流量、都带参考解法和应用设置，并用合成的流量检查错误的证据会被拒绝：错侧的消息、按下之前的事件、不是 `electron_click` 的按下、别的通道或有监听者的 IPC 事件、选错的窗口。正确的运行能通过，由下面的参考解法回放保证。
 
-宿主模型只能使用 electron-debug 的 10 个 MCP 工具，没有 shell 和文件读取。所有断言都针对透明 stdio relay 记录的真实 MCP 流量：调用了哪些工具、参数里的通道、服务器返回了什么证据。模型的最终文字不参与判定，所以“说自己成功了”不算通过。
+宿主模型只能使用 electron-runtime-debug 的 10 个 MCP 工具，没有 shell 和文件读取。所有断言都针对透明 stdio relay 记录的真实 MCP 流量：调用了哪些工具、参数里的通道、服务器返回了什么证据。模型的最终文字不参与判定，所以“说自己成功了”不算通过。
 
 ## 不用模型的参考解法
 

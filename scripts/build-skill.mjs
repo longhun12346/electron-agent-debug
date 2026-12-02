@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const check = process.argv.length === 3 && process.argv[2] === "--check";
 if (process.argv.length !== 2 && !check) throw new Error("Usage: build-skill.mjs [--check]");
-const skill = path.join(root, "skill/electron-debug");
+const skill = path.join(root, "skill/electron-runtime-debug");
 const destination = path.join(skill, "runtime");
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const skillVersion = (await readFile(path.join(skill, "VERSION.md"), "utf8"))

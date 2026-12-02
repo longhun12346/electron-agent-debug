@@ -113,7 +113,7 @@ node examples/host-e2e/smoke.mjs claude <absolute-claude-executable> [--scenario
 
 ## Skill 发布构建
 
-`skill/electron-debug/runtime` 是受控的分发产物，作为上述产物规则的明确例外随仓库提交，使 GitHub Skill 安装也能直接运行。修改源码、锁文件或构建脚本后运行 `npm run build:skill`，提交生成文件；CI 在重建前运行 `npm run check:skill` 拒绝过期产物。构建器固定 esbuild 开发依赖版本，嵌入 MCP 版本，仅允许 Node 内置模块外置，收集实际打入 bundle 的第三方许可证，不交付原生扩展。
+`skill/electron-runtime-debug/runtime` 是受控的分发产物，作为上述产物规则的明确例外随仓库提交，使 GitHub Skill 安装也能直接运行。修改源码、锁文件或构建脚本后运行 `npm run build:skill`，提交生成文件；CI 在重建前运行 `npm run check:skill` 拒绝过期产物。构建器固定 esbuild 开发依赖版本，嵌入 MCP 版本，仅允许 Node 内置模块外置，收集实际打入 bundle 的第三方许可证，不交付原生扩展。
 
 运行时启动器使用 Node 内置模块检查 manifest 和文件 SHA-256，随后加载 bundle。自带哈希用于检测文件不一致，不能独立认证来源。构建输入摘要绑定源码、构建脚本、package.json 和锁文件，生成内容不含本机路径或生成时间。
 
@@ -123,7 +123,7 @@ Release 打包使用 Python 标准库，不是 MCP 运行依赖。第三方安�
 
 ### 发布清单
 
-1. 改 `package.json` 和 `package-lock.json` 的版本（MCP），在 `skill/electron-debug/VERSION.md` 顶部写新的 Skill 版本和变更；新增参数、错误码或行为变化要同步 `SKILL.md`、`docs/requirements.md`、`docs/architecture.md`。
+1. 改 `package.json` 和 `package-lock.json` 的版本（MCP），在 `skill/electron-runtime-debug/VERSION.md` 顶部写新的 Skill 版本和变更；新增参数、错误码或行为变化要同步 `SKILL.md`、`docs/requirements.md`、`docs/architecture.md`。
 2. 运行 `npm test`（含 `build:skill`）、`npm run lint`、`npm run check:skill`，并提交重新生成的 `runtime/` 文件。
 3. 同步 `docs/platform-description.md`：工具数量、支持的系统与 Node.js 版本、新增的能力或限制。`tests/platform-description.test.ts` 核对简要描述长度、工具数量、Node.js 版本，以及文中的环境变量、错误码、参数名和工具名是否存在于源码。这些要人工对照：带条件的能力（如 IPC 追踪、原生对话框、`instrument`）有没有把条件写全；不脱敏、attach 会改动应用、求值和点击会改变状态这几条风险是否仍在“使用须知”里；用词是否与 `SKILL.md` 一致；“功能简介”不超过约 250 字、“不适用场景”不超过 3 条；版本号和来源链接是否是最新的。
 4. 推送后等待 CI 全部通过，包括 `electron-versions`。

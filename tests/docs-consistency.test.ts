@@ -25,8 +25,8 @@ const sourceText = async () =>
 
 // The Skill and its references are what an agent follows, so every tool, setting and error name in them must exist.
 const skillFiles = async () => [
-  path.join(root, "skill/electron-debug/SKILL.md"),
-  ...(await filesUnder(path.join(root, "skill/electron-debug/references"), ".md")),
+  path.join(root, "skill/electron-runtime-debug/SKILL.md"),
+  ...(await filesUnder(path.join(root, "skill/electron-runtime-debug/references"), ".md")),
 ];
 
 // Names the docs use that belong to other programs, not to this server.
@@ -58,6 +58,7 @@ test("relative links in the Skill, the README and the docs point at files that e
   const files = [
     ...await skillFiles(),
     path.join(root, "README.md"),
+    path.join(root, "README.zh-CN.md"),
     path.join(root, "CONTRIBUTING.md"),
     ...await filesUnder(path.join(root, "docs"), ".md"),
   ];

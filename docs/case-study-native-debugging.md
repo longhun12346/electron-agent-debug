@@ -33,7 +33,7 @@ Agent 不直接猜原生代码，而是先连接正在运行的 Electron 应用�
 
 ### 第 2 步：经用户同意，接入外部调试器并下源码行断点
 
-按照 `electron-debug` Skill 的原生调试指引：
+按照 `electron-runtime-debug` Skill 的原生调试指引：
 
 - 确认本机存在原生源码（`native/native_eval.cpp`）和调试符号（Windows 为 `.pdb`，Linux 为 DWARF，macOS 为 `.dSYM`）。
 - 经用户同意后，接入外部调试器附加到主进程 `pid`：
@@ -65,17 +65,17 @@ Agent 不直接猜原生代码，而是先连接正在运行的 Electron 应用�
 
 ## 立即体验
 
-安装 `electron-debug` Skill（仅需 Node.js 20+，运行时零安装）：
+安装 `electron-runtime-debug` Skill（仅需 Node.js 20+，运行时零安装）：
 
 ```bash
-npx skills add longhun12346/electron-agent-debug --skill electron-debug
+npx skills add longhun12346/electron-agent-debug --skill electron-runtime-debug
 ```
 
 或作为 Claude Code 插件一键安装（含内置 MCP）：
 
 ```text
 /plugin marketplace add longhun12346/electron-agent-debug
-/plugin install electron-debug@electron-agent-debug
+/plugin install electron-runtime-debug@electron-agent-debug
 ```
 
 完整评估样例与构建脚本见 [examples/native-eval/README.md](../examples/native-eval/README.md)。

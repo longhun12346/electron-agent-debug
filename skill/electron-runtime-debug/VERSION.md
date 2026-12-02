@@ -1,5 +1,12 @@
 # 版本记录
 
+## 2.0.0 (2026-12-02)
+
+- Skill 与 Claude Code 插件从 `electron-debug` 更名为 `electron-runtime-debug`，目录同步迁移到 `skill/electron-runtime-debug/`，避免与同名 Skill 混淆。
+- `description` 突出 Electron 跨进程运行时诊断：main、preload、renderer、IPC、utility process 与统一 `seq` 时间线；保留原生模块调试的升级路径，明确不是通用浏览器自动化。
+- 不再提供旧名称的重复 Skill。已有安装需重新安装新名称，并更新宿主 MCP 启动路径；中英文 README 提供迁移说明。
+- MCP 仍为 0.9.1，10 个 `electron_*` 工具、协议和运行行为不变；MCP 服务名与仓库名仍为 `electron-agent-debug`。随包 manifest 已更新为 Skill 2.0.0。
+
 ## 1.9.0 (2026-11-27)
 
 - MCP 0.9.1，运行文件已更新：

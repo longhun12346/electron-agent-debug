@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const temporary = await mkdtemp(path.join(tmpdir(), "electron installed package "));
 try {
-  const installed = path.join(temporary, "electron-debug");
-  await cp(path.join(root, "skill/electron-debug"), installed, { recursive: true });
+  const installed = path.join(temporary, "electron-runtime-debug");
+  await cp(path.join(root, "skill/electron-runtime-debug"), installed, { recursive: true });
   const child = spawn(process.execPath, [path.join(root, "examples/vue-vite-app/smoke.mjs"), ...process.argv.slice(2)], {
     stdio: "inherit",
     env: { ...process.env, ELECTRON_DEBUG_TEST_MCP_ENTRY: path.join(installed, "runtime/launch.cjs") },

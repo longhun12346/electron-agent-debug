@@ -18,7 +18,7 @@ const evals = JSON.parse(readFileSync(new URL("evals.json", root), "utf8")) as {
 };
 
 test("the native debugging evaluations name the Skill and carry a rubric each", () => {
-  assert.deepEqual(evals.skills, ["electron-debug"]);
+  assert.deepEqual(evals.skills, ["electron-runtime-debug"]);
   assert.ok(evals.evaluations.length >= 3, "the authoring guide asks for at least three evaluations");
   assert.equal(new Set(evals.evaluations.map((item) => item.id)).size, evals.evaluations.length, "ids must be unique");
   for (const item of evals.evaluations) {

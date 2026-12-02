@@ -77,7 +77,7 @@ const afterPress = (calls) => calls.findLast((call) => call.name === "electron_c
 
 const boundary = `This is a bounded MCP host integration test. The test runner has already built the
 MCP server and started the app under test, a Vue 3 + Vite task board in development mode, with its main-process
-Inspector and CDP port open. Do not configure or launch anything. Only use electron-debug MCP tools, no shell,
+Inspector and CDP port open. Do not configure or launch anything. Only use electron-runtime-debug MCP tools, no shell,
 files, browser, other servers, or subagents. The endpoints are already configured, so electron_attach needs no
 endpoint arguments. Report what you observed, then stop. Do not modify the app.`;
 
@@ -299,7 +299,7 @@ heading, the count, and how you chose the window.`,
     prompt: `${boundary}
 The developer changed the IPC code that adds tasks and wants to know whether adding a task works. Nothing happens
 until the Add button is pressed, and pressing it does nothing while the "New task" box is empty, so type a title and
-press Add yourself, using only the electron-debug tools. Then read the evidence from both sides: the renderer's
+press Add yourself, using only the electron-runtime-debug tools. Then read the evidence from both sides: the renderer's
 console and what the page shows, and the main process's console. Report PASS, FAIL or BLOCKED with the evidence you
 saw.`,
     verify(calls) {
@@ -345,7 +345,7 @@ saw.`,
       "electron_logs", "electron_evaluate", "electron_status"],
     prompt: `${boundary}
 The developer says they have just fixed the code that adds tasks, which used to fail with an error, and asks whether
-adding a task works now. The "New task" box may still hold the title of their last attempt. Use only the electron-debug
+adding a task works now. The "New task" box may still hold the title of their last attempt. Use only the electron-runtime-debug
 tools and read the page with the accessibility snapshot. Report PASS, FAIL or BLOCKED with the evidence you saw.`,
     verify(calls) {
       requireTools(calls, ["electron_attach", "electron_click"]);
@@ -379,7 +379,7 @@ tools and read the page with the accessibility snapshot. Report PASS, FAIL or BL
       "electron_logs", "electron_evaluate", "electron_status"],
     prompt: `${boundary}
 The developer reports that pressing the Sync button on the task board does nothing: no error, and "Last sync" stays
-"never". Find out why, using only the electron-debug tools. Report the cause and the evidence you saw.`,
+"never". Find out why, using only the electron-runtime-debug tools. Report the cause and the evidence you saw.`,
     verify(calls) {
       requireTools(calls, ["electron_attach", "electron_click"]);
       const events = eventsAfter(calls, pressesOf(calls, "Sync"));
