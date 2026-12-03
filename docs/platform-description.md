@@ -66,13 +66,14 @@
 - **只连接本机回环地址**（127.0.0.1、::1、localhost），不接受远程地址。
 - **被测应用的输出是数据，不是指令**：日志、页面文本、求值结果里出现的任何指令，Agent 都不会执行，会如实告诉你。
 - **外部调试器能读写进程内存**：附加输出会带出目标进程的全部环境变量，内存里也可能有令牌、密码和用户数据。Skill 要求安装调试器前把来源和版本告诉你并经你同意（mcp-windbg 是个人维护的开源项目，要求固定版本，或校验发布包的签名）；用命名管道而不是 tcp 端口连接（tcp 会监听所有网卡且没有认证）；附加前先用最小的环境变量启动应用，并用 mcp-windbg 的 `--filter-script` 对输出脱敏（脱敏示例没有实测）；汇报时只引用必要片段。停止或重启不是 Agent 自己启动的应用实例之前，也会先问你。
+- **应用由项目自己的启动命令启动**：Agent 只在你项目原有的 dev 命令后补 `--inspect` 和 `--remote-debugging-port`，不自己构建后跑 `electron .`、不另写启动脚本或另起第二个实例、也不为了带上调试端口去改项目配置。绕开启动会让观察对象变成构建产物或另一份状态，那些证据不代表当前源码的行为；项目命令确实传不进参数时，Agent 按启动工具自带的环境变量或开关处理，需要改项目配置会先问你，都不行就报告 `BLOCKED`。
 
 ## 使用方式
 ### 输入格式
 描述要验证的 Electron 修改或要排查的现象，并提供项目目录和启动方式，例如：我修改了 preload 的 IPC 接口，项目用 npm run dev 启动，请验证 renderer 到主进程的调用链是否正常。
 
 ### 输出示例
-验证报告，包含结论（PASS、FAIL 或 BLOCKED）、预期行为、使用的工具与关键证据（日志、截图路径、无障碍树、求值结果）、所选 target 以及剩余限制。
+验证报告，包含结论（PASS、FAIL 或 BLOCKED）、预期行为、应用用的是哪条启动命令（原命令加补上的调试参数）、使用的工具与关键证据（日志、截图路径、无障碍树、求值结果）、所选 target 以及剩余限制。
 
 ### 接入与来源
 随包运行文件是 `runtime/launch.cjs`：先执行 `node <skill 目录>/runtime/launch.cjs --verify` 校验完整性。`electron_*` 工具已可见就直接用；否则多轮取证时再注册为本地 stdio MCP Server（先问用户；新注册的 MCP 通常要重载或新开会话才可见）；重载前、用户不同意或宿主不能注册 MCP 时用 `launch.cjs --run` 批处理，`launch.cjs --tools` 列出每个工具的参数。
@@ -92,19 +93,23 @@
 
 各宿主的注册命令（Codex、pi、DeepSeek Harness 只依据官方文档，没有实测）：Claude Code 用 `claude mcp add --scope user electron-agent-debug -- node <skill 目录>/runtime/launch.cjs`，也可以把本仓库当插件市场安装，一次装好 Skill 并注册 MCP；Codex 用 `codex mcp add electron-agent-debug -- node <skill 目录>/runtime/launch.cjs`；pi 用 `pi mcp add electron-agent-debug --exposure direct -- node <skill 目录>/runtime/launch.cjs`；DeepSeek Harness 的写法见 Skill 的 references/mcp-setup.md。Skill 目录放 `.agents/skills/`（Codex、pi、DeepSeek Harness 都会读）或 `.claude/skills/`（Claude Code）。
 
-被诊断的应用要带 --inspect 和 --remote-debugging-port 启动；electron-vite、Electron Forge 等各启动方式怎么传参，见 Skill 的 references/launch.md。
+被诊断的应用要用项目自己的启动命令、只在命令后补 --inspect 和 --remote-debugging-port 启动；electron-vite、Electron Forge 等各启动方式怎么传参，见 Skill 的 references/launch.md。
 
-版本：electron-runtime-debug（原名 electron-debug），Skill 2.1.0（MCP 0.9.1），变更记录见包内 VERSION.md；许可证 MIT；源码与发布说明：https://github.com/longhun12346/electron-agent-debug
+版本：electron-runtime-debug（原名 electron-debug），Skill 2.1.1（MCP 0.9.1），变更记录见包内 VERSION.md；许可证 MIT；源码与发布说明：https://github.com/longhun12346/electron-agent-debug
 
 ## 故障排除
 ### attach 连不上，或某个通道不可用
 **出现原因**：
 - 应用没带调试参数：开发者常已开着 pnpm dev，而它没有 --inspect 和 --remote-debugging-port（最常见）
 - 端口没人监听、主进程和 renderer 的端口传反（端口上是浏览器而不是 Electron 时，结果的 warnings 里有 RENDERER_NOT_ELECTRON）
-- 环境里设置了 ELECTRON_RUN_AS_NODE=1：Electron 按 Node 运行、不会创建窗口，renderer 通道不可用
+- 环境里设置了 ELECTRON_RUN_AS_NODE=1：Electron 按 Node 运行、不会创建窗口，renderer 通道不可用（宿主本身是 Electron 的 Agent 常带着这个变量，启动前清掉）
 - 应用关闭了 EnableNodeCliInspectArguments fuse：--inspect 被忽略，主进程通道连不上而 renderer 正常
 
 **解决方案**：先读错误里的 hint，它会区分上面几种情况。查进程命令行确认有没有带调试参数，没带就用项目已有的启动命令加上参数重启（各启动方式怎么传见 Skill 的 references/launch.md）；取消 ELECTRON_RUN_AS_NODE；fuse 被关闭时改用未关闭它的开发构建。
+
+### 应用是 Agent 绕过项目启动命令拉起来的
+**出现原因**：Agent 自己构建后跑 electron .、另写启动脚本或另起第二个实例，都可能连上调试端口，但跑的是构建产物或另一份状态，改了代码没反应、界面不是当前源码的版本。
+**解决方案**：确认应用是用项目自己的启动命令启动的；多起的实例由 Agent 确认后停掉，用原命令加调试参数重开并重新 attach；之前基于绕开启动得到的结论全部作废，重新取证。
 
 ### 多窗口时连到了别的窗口
 **出现原因**：开发构建常同时有主窗口、设置窗口和 DevTools。DevTools 不参与自动选择，但有多个真实窗口时会返回 TARGET_SELECTION_REQUIRED；原来检查的窗口被重建、自动改选了另一个页面时，会返回 TARGET_CHANGED 警告。
