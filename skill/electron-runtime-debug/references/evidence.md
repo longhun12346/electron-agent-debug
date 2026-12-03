@@ -6,6 +6,14 @@
 
 attach 时传 `instrument: ["ipc"]` 才会记录主进程收到的 IPC，不传就没有 `ipc` 事件；等 `IPC invoke <通道>` 超时而没有装追踪时，结果的 hint 会说明这一点。装上后（主进程通道在线且未禁用求值），时间线记录每条 IPC（`kind` 为 `ipc`）：`invoke` 的成功或失败与错误信息，`send` / `sendSync` 没有监听者时 `level` 为 `warning`。只记录通道名、耗时、结果、错误信息、参数大小和发送方（`senderId`、`senderUrl`，地址里可能带令牌），不含参数值。用 `electron_wait_for` 等 `IPC invoke <通道>` 即可确认调用到达主进程以及结果。main 侧证据也可以在 renderer 触发调用后，用 `electron_evaluate`(main) 读副作用，如文件是否落盘、状态是否变化。
 
+## 证据只在“应用由项目自己的命令启动”时成立
+
+本工具看到的是**你启动的那个进程**。应用若不是用项目自己的启动命令启动的（自己 `build` 后跑 `electron .`、自写脚本、另起第二个实例），后面拿到的日志、截图、求值结果都不代表项目在当前源码下的行为——它们可能来自构建产物、另一份缓存或另一组状态。
+
+- 报告里写明启动命令（原命令 + 补上的调试参数），这是证据成立的前提。
+- 一旦发现是绕开启动的，之前的结论全部作废，按 [troubleshooting.md](troubleshooting.md) 重来；不要用“工具返回 ok”把绕开的证据洗成 `PASS`。
+
+
 ## 崩溃
 
 renderer 页面崩溃时连接不会断：`electron_status` 的 renderer 变为 offline 且 `error.code` 为 `TARGET_CRASHED`，日志里有 `Target crashed` 事件，各个 renderer 工具立即返回 `TARGET_CRASHED`；崩溃期间页面里的求值也被拒绝，所以不能在页面里执行 `location.reload()`：主进程通道在线时用 `electron_evaluate`(main) 对该窗口调用 `webContents.reload()`，否则请用户重新加载窗口。页面重新加载后同一连接自动恢复，不用重新 attach，日志出现 `Target reloaded after crash`。主进程崩溃或退出则整个主进程通道断开（`SESSION_DISCONNECTED`）。

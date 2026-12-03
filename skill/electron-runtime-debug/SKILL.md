@@ -16,6 +16,7 @@ MCP 连接 Agent 已启动的 Electron 应用，通过主进程 Inspector、rend
 - **不脱敏、仅限本地开发**：输出只有大小上限，**不做脱敏**，可能带出令牌、密码、cookie 并进入模型上下文；只读需要的内容，不用求值去读凭据，汇报时只引用必要片段，不连接带真实生产凭据的应用。
 - **严格判定门禁**：`attach` 成功、无 console error 或工具返回 `ok` 均不足以判定 `PASS`；取不到所需通道必须报告 `BLOCKED`，不得归因于业务代码；先读 `attach` 和 `targets` 的 `warnings` 与失败结果的 `hint`。
 - **尊重现有进程与宿主配置**：停止或重启不是你自己启动的应用实例之前、注册 MCP 或安装外部调试器之前，必须先征求用户同意。
+- **只能用项目自己的启动方式**：被测应用必须由项目**自己的启动命令**（`package.json` 的 `dev` 加调试参数，或项目文档里写明的调试命令）启动。**禁止绕开**：不要自己 `build` 后跑 `electron .`、不要另写脚本或另起裸 `electron`、不要新增/修改项目启动脚本或配置来“让应用能带调试端口跑起来”。绕开启动会改变被观察的对象（构建产物、第二份缓存、另一组状态），之后拿到的证据不证明任何事。项目命令确实传不进参数时，按 [references/launch.md](references/launch.md) 的顺序逐级处理，并在报告里写明**换了什么命令、为什么**；找不到任何可行入口时报告 `BLOCKED`，不要自创启动方式。
 
 ## 适用场景
 
@@ -31,9 +32,10 @@ MCP 连接 Agent 已启动的 Electron 应用，通过主进程 Inspector、rend
 
 先按上表判断归属再选通道，按以下 5 步执行：
 
-1. **确认应用**：开发者常已开着 `pnpm dev`，先查进程命令行再决定。
+1. **启动或确认应用**：应用用项目**自己的启动命令**启动，你只在这条命令上补调试参数。不绕开：不自己 build 后跑 `electron .`，不另起裸 `electron` 或第二个实例，不改项目启动脚本；越过后面的证据不成立。开发者常已开着 `pnpm dev`，先查进程命令行再决定。
    - Windows：`Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }`（每个进程一行；`Select` 会截断长命令行，`Format-List` 会按窗口宽度折行，都可能让末尾的参数看不全）；在 Git Bash 里整条放进 `powershell -NoProfile -Command "…"`，内层的 `"` 写成 `\"`，`$` 写成 `\$`。结果里有 renderer、gpu 等子进程，主进程是命令行里没有 `--type=` 的那个。macOS、Linux：`ps -eo args | grep -i electron`。
-   - 已带 `--inspect=`、`--remote-debugging-port=` 就用其中的端口；没带的话通常用项目已有的启动命令加这两个参数重启。停止或重启不是你自己启动的应用实例之前，先问用户；自己启动的实例可以直接重启。各启动方式见 [references/launch.md](references/launch.md)。
+   - 已带 `--inspect=`、`--remote-debugging-port=` 就用其中的端口；没带就在原命令后加参数重启（如 `pnpm dev --inspect=9229 --remote-debugging-port=9333`）。停止或重启不是你自己启动的应用实例之前，先问用户；自己启动的实例可以直接重启。
+   - 启动前 `ELECTRON_RUN_AS_NODE=1` 要清掉（宿主是 Electron 时会带来这个变量），否则 Electron 按 Node 运行、不建窗口。项目命令传不进参数时，按 [references/launch.md](references/launch.md) 的顺序一级一级换，并在报告里写清换了什么、为什么；没有可行入口就报告 `BLOCKED`。
 2. **连接**：`electron_attach`，按返回的通道状态确认。只查一侧就连一侧，preload / IPC 连两侧。attach 默认什么都不往应用里装：要看主进程收到的 IPC 就传 `instrument: ["ipc"]`，要监测原生对话框就传 `["dialogs"]`。多窗口用 `electron_targets` 的 `title`、`url`（要完全相等）选页面，重名用 `targetId`。反复失败见 [references/troubleshooting.md](references/troubleshooting.md)。
 3. **操作**：
    - 改了代码先交给热更新或自动重启；没有的话，renderer 用 `electron_evaluate` 执行 `location.reload()`，主进程需要重启，preload 至少要 reload，拿不准就重启，重启后重新 attach。附加了原生调试器时，重启会让调试会话失效，见 [references/native.md](references/native.md)。
@@ -99,7 +101,7 @@ MCP 连接 Agent 已启动的 Electron 应用，通过主进程 Inspector、rend
 
 ## 结论
 
-`PASS`：预期行为被实际回归或运行时观察证实。`FAIL`：预期行为可执行但结果不符，或有与修改相关的错误证据，区分已确认根因与推测。`BLOCKED`：缺少前提、可观察结果或必要回归。attach 成功、无 console error 或工具返回 `ok` 都不足以判定 `PASS`。报告写明预期行为、用到的工具与关键证据（带 seq）、target、剩余限制。
+`PASS`：预期行为被实际回归或运行时观察证实。`FAIL`：预期行为可执行但结果不符，或有与修改相关的错误证据，区分已确认根因与推测。`BLOCKED`：缺少前提、可观察结果或必要回归。attach 成功、无 console error 或工具返回 `ok` 都不足以判定 `PASS`。报告写明预期行为、**应用用的是哪条启动命令（原命令 + 补上的调试参数）**、用到的工具与关键证据（带 seq）、target、剩余限制。绕开项目启动命令（自己构建、自写脚本、第二个实例）得到的观察不作数。
 
 ## 接入
 

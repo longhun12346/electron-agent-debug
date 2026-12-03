@@ -26,7 +26,7 @@ MCP 诊断适配层
 Agent 根据用户目标进行分析
 ```
 
-MCP Server 只 attach 到 Agent 已启动的应用，不启动、停止或重启应用。工具不包含项目专属逻辑，也不替 Agent 做业务回归。
+MCP Server 只 attach 到 Agent 已启动的应用，不启动、停止或重启应用。工具不包含项目专属逻辑，也不替 Agent 做业务回归。应用由项目自己的启动命令启动，Agent 只在原命令上补 `--inspect` 和 `--remote-debugging-port`；另起构建产物或第二个实例会改变被观察的对象，由 Skill 的工作流约束（见 `skill/electron-runtime-debug/references/launch.md`）。
 
 ## 1. 总体结构
 

@@ -1,5 +1,18 @@
 # 版本记录
 
+## 2.1.0 (2026-12-03)
+
+- MCP 仍为 0.9.1，工具、协议和运行行为不变；只改 `SKILL.md` 与 `references/`，随包 `runtime/` 未重建，manifest 同步为 Skill 2.1.0。
+- 依据：一次真实使用中，agent 为拿到调试端口自己跑了 `pnpm --filter … build` 再启动 `electron . --inspect=… --remote-debugging-port=…`，绕开了项目已有的 dev 命令；随后基于构建产物给出结论，且期间因宿主带 `ELECTRON_RUN_AS_NODE=1` 白跑了一次启动。
+- `SKILL.md`：
+  - HARD-GATE 新增 `只能用项目自己的启动方式`，写明禁止自己 build 后跑 `electron .`、另写脚本或另起裸 electron、新增或修改启动脚本；找不到入口报告 `BLOCKED`。
+  - 工作流第 1 步改为“启动或确认应用”，给出在原命令后补 `--inspect=`、`--remote-debugging-port=` 的写法，并要求启动前清掉 `ELECTRON_RUN_AS_NODE`。
+  - `结论` 一节要求报告写明应用用的启动命令，绕开启动得到的观察不作数。
+- `references/launch.md`：新增“用项目自己的启动命令”与“启动前检查”。删除了原第 4 级退路“构建后直接 `electron .`”（这条退路正是本次被选中的绕开方式）；不合规的绕开方式改列为禁止项。项目命令传不进参数时按 4 级顺序处理：项目文档的调试入口 → 启动工具自带的环境变量或开关 → 经用户同意改项目配置 → `BLOCKED`。vite-plugin-electron 那行去掉了“不想改配置就先构建再跑”。按 electron-vite 6 源码补全传参机制：`--inspect [port]` 与 `--remoteDebuggingPort <port>` 转成 `V8_INSPECTOR_PORT`、`REMOTE_DEBUGGING_PORT`，只在 `NODE_ENV_ELECTRON_VITE=development` 时生效；另有源码中存在、官方文档未写的 `ELECTRON_CLI_ARGS`。
+- `references/troubleshooting.md`：`ELECTRON_RUN_AS_NODE` 一条补充“宿主本身是 Electron 的 Agent 会带上”和主进程拿不到 `app`；新增“应用是被你自己绕过启动命令拉起来的”，要求停掉自建实例、用原命令重来，并作废之前的结论。
+- `references/evidence.md`：新增“证据只在应用由项目自己的命令启动时成立”，说明绕开启动时日志、截图、求值结果为何不成立。
+- `docs/architecture.md`：在“MCP Server 只 attach”一段补一句启动方式的约束落在 Skill 工作流。
+
 ## 2.0.0 (2026-12-02)
 
 - Skill 与 Claude Code 插件从 `electron-debug` 更名为 `electron-runtime-debug`，目录同步迁移到 `skill/electron-runtime-debug/`，避免与同名 Skill 混淆。

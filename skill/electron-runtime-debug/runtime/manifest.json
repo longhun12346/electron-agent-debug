@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "skillVersion": "2.0.0",
+  "skillVersion": "2.1.0",
   "mcpVersion": "0.9.1",
   "entry": "server.cjs",
   "sourceDigest": "9bf965aa2fa5f79cb480f15d8505e0b3e7860644cc03359a29db19d924f14d32",
