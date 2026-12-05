@@ -1,8 +1,10 @@
 # 启动期的原生调用
 
-应用启动时就跑完的原生初始化，附加调试器时已经执行过。先做 `native.md` 的第 1 到 4 节，再按下面的规则选一种做法。两种都在 Windows 上实测过：断点在启动阶段的原生调用发生时命中，放行后应用正常完成启动。
+启动期原生初始化可能早于普通 attach。先读 [native.md](native.md) 的源码、符号与授权要求，再判断项目现有入口能否在目标调用之前暂停。
 
-**怎么选**：能自己控制启动命令，就让应用在调试器下启动；应用由开发工具启动（例如 `pnpm dev:desktop` 里的 electron），拿不到命令行，就用 `--inspect-brk`。
+下面是现成调试器的编排，不提供 WebSocket 放行脚本。旧版本的 Windows 验证不能替代新 CLI 组合的验收；必须确认实际停在目标调用之前。
+
+优先使用项目已支持的调试启动入口；仅在得到授权且不改变被测产物/状态时使用原生调试器启动。不能为此绕开项目开发流程，或自己 build 后起另一份 Electron。
 
 ## 让应用在调试器下启动
 
@@ -14,13 +16,12 @@ cdb -server npipe:pipe=eadbg -noio -pd -lines -c "bu <模块>!<函数>; g" <elec
 
 ## 用 `--inspect-brk`
 
-把启动参数里的 `--inspect` 换成 `--inspect-brk`（electron-vite 这类工具的开关写法以它的 `--help` 为准，这一点没有实测），端口用实际的 `<I>`，应用会在第一行用户代码之前等待。此时 `electron_attach` 能连上，但 `electron_evaluate` 会超时，也不会让应用继续。
+先按启动工具实际文档/帮助核对 inspect-brk 参数，将它加在原入口；不是把 Electron 参数盲传给所有开发工具。
 
-流程：启动应用并等待，附加调试器、下断点、`g`，再发一条 `Runtime.runIfWaitingForDebugger` 放行，断点命中。放行用 Node 22 以上自带的 WebSocket，存成 `.mjs` 文件再用 node 运行（里面用了顶层 `await`），把 `9229` 换成实际端口，几行就够：
+1. 用持久终端 `node inspect host:port` 连接实际 main endpoint。
+2. 检查 CLI 的暂停现场/脚本，确认目标原生调用尚未执行。不要仅因窗口尚未出现就认为启动已暂停。
+3. 保持 JS 暂停，在另一会话附加原生调试器，配置匹配符号与 pending 断点。
+4. 原生调试器先放行到可运行状态，再在 Node CLI 用 `cont` 恢复 JS，观察实际原生断点命中。
+5. 两侧都恢复后确认应用正常完成启动；重新绑定页面并执行实际回归。
 
-```js
-const [target] = await (await fetch("http://127.0.0.1:9229/json/list")).json();
-const ws = new WebSocket(target.webSocketDebuggerUrl);
-ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "Runtime.runIfWaitingForDebugger" }));
-ws.onmessage = () => setTimeout(() => process.exit(0), 200);
-```
+若该 Node/Electron/启动工具组合连接时已放过目标调用、或无法在此前停住，报告缺少启动期调试前提。不要补自写 CDP 客户端来隐藏这个缺口，也不要把一次连接成功当成捕获成功。

@@ -1,41 +1,36 @@
-// Test-only transparent stdio relay. Trace files contain MCP traffic, never host API credentials.
+// Evaluation-only transparent wiretap. It does not implement/answer MCP requests.
 import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { StringDecoder } from "node:string_decoder";
+import { fixtureEnvironment } from "../vue-vite-app/support.mjs";
 
-const [root, trace] = process.argv.slice(2);
-if (!root || !trace) throw new Error("expected repository root and trace path");
-const entry = process.env.ELECTRON_DEBUG_TEST_MCP_ENTRY
-  ? path.resolve(process.env.ELECTRON_DEBUG_TEST_MCP_ENTRY) : path.join(root, "dist/index.js");
-const child = spawn(process.execPath, [entry], {
-  cwd: path.dirname(entry), stdio: ["pipe", "pipe", "inherit"], env: process.env,
-});
-
-function forward(source, destination, direction) {
-  let buffer = "";
-  source.on("data", (chunk) => {
-    destination.write(chunk);
-    buffer += chunk.toString();
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
+const [entry, trace, ...args] = process.argv.slice(2);
+const traceSessionId = randomUUID();
+if (!entry || !trace) throw new Error("Provide the actual external MCP entry and trace path");
+const child = spawn(process.execPath, [entry, ...args], { stdio: ["pipe", "pipe", "inherit"], windowsHide: true,
+  env: fixtureEnvironment({ CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: "1", CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: "1" }) });
+for (const [source, target, direction] of [
+  [process.stdin, child.stdin, "request"], [child.stdout, process.stdout, "response"],
+]) {
+  let pending = "";
+  const decoder = new StringDecoder("utf8");
+  source.on("data", chunk => {
+    target.write(chunk); // unmodified provider/host bytes
+    pending += decoder.write(chunk);
+    const lines = pending.split("\n"); pending = lines.pop();
     for (const line of lines) {
-      if (line.trim()) appendFileSync(trace, `${JSON.stringify({ direction, message: JSON.parse(line) })}\n`);
+      if (!line.trim()) continue;
+      try { appendFileSync(trace, `${JSON.stringify({ traceSessionId, direction, message: JSON.parse(line) })}\n`); }
+      catch { appendFileSync(trace, `${JSON.stringify({ traceSessionId, direction, malformed: true })}\n`); }
     }
   });
+  source.on("end", () => {
+    pending += decoder.end();
+    if (pending.trim()) appendFileSync(trace, `${JSON.stringify({ traceSessionId, direction, malformed: true })}\n`);
+  });
 }
-forward(process.stdin, child.stdin, "request");
-forward(child.stdout, process.stdout, "response");
 process.stdin.on("end", () => child.stdin.end());
 child.stdin.on("error", () => {});
-child.on("error", (error) => {
-  console.error(error.message);
-  process.stdin.destroy();
-  process.exitCode = 1;
-});
-child.on("exit", (code) => {
-  process.stdin.destroy();
-  process.exitCode = code ?? 1;
-});
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, () => child.stdin.end());
-}
+child.on("error", () => { process.stdin.destroy(); process.exitCode = 1; });
+child.on("exit", code => { process.stdin.destroy(); process.exitCode = code ?? 1; });

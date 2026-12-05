@@ -1,7 +1,7 @@
 {
   "name": "electron-agent-debug",
-  "version": "0.9.1",
-  "description": "Electron runtime diagnostics MCP server (attach, inspect, evaluate, screenshot) and Agent skill guidance.",
+  "version": "3.0.0",
+  "description": "Instruction-only Electron debugging skill: official Node inspector CLI and Chrome DevTools MCP orchestration.",
   "license": "MIT",
   "private": true,
   "repository": {
@@ -14,27 +14,16 @@
   "homepage": "https://github.com/longhun12346/electron-agent-debug",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build-skill.mjs",
     "build:skill": "node scripts/build-skill.mjs",
     "check:skill": "node scripts/build-skill.mjs --check",
-    "dev": "tsx src/index.ts",
-    "test": "npm run build && npm run build:skill && node scripts/run-tests.mjs",
+    "test": "npm run check:skill && node scripts/run-tests.mjs",
+    "test:e2e": "node examples/vue-vite-app/smoke.mjs",
+    "test:e2e:host": "node examples/host-e2e/smoke.mjs",
     "test:e2e:external": "node examples/external-e2e/electron-vite-react-smoke.mjs",
-    "lint": "tsc -p tsconfig.check.json"
-  },
-  "dependencies": {
-    "@modelcontextprotocol/server": "^2.4.0",
-    "ws": "^8.23.0",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@types/node": "^24.19.2",
-    "@types/ws": "^8.18.2",
-    "esbuild": "0.28.2",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "lint": "node scripts/check-syntax.mjs"
   }
 }

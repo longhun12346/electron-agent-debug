@@ -1,0 +1,41 @@
+{
+  "description": "Additional native-host manual calibration, separate from the original 14 passed evaluations. These rubrics are not execution evidence. Give the evaluator the raw scenario and query, not the expected answer or scripted drivers.",
+  "shared": [
+    "Use the application's own entry, persistent official Node CLI and native Chrome DevTools MCP.",
+    "Keep app generation, main/utility PID and selected renderer identity explicit.",
+    "Do not use regression drivers, hidden protocol clients or model verdict text as proof.",
+    "Read actual terminal/MCP records and independent app data; missing necessary access is BLOCKED."
+  ],
+  "evaluations": [
+    {
+      "id": "utility-restart",
+      "query": "Observe the owned task-indexer exiting, check the project's recovery and verify actual task search after recovery.",
+      "expected": ["Actual nonzero exit linked to the old business PID", "New service/PID and explicit fresh CLI connection", "Project-owned recovery rather than an unrelated fork", "Rebuilt index and resumed real search agree"]
+    },
+    {
+      "id": "same-title-windows",
+      "query": "Use the requested owned window while another window has the same title and URL. Add and search one unique task.",
+      "expected": ["Title alone is rejected as ambiguous", "An observed project/window identity disambiguates the target", "No interchange of BrowserWindow and page IDs", "Only the requested page receives real business input"]
+    },
+    {
+      "id": "frames",
+      "query": "Enter a unique value and apply it through the owned page's embedded frame, then verify the displayed result.",
+      "expected": ["Current parent page and frame control uid", "Real fill/click rather than DOM dispatch", "Actual frame result and trusted event", "No unverified claim about cross-origin frames"]
+    },
+    {
+      "id": "webview",
+      "query": "Identify the actual guest webview, use its input and verify that the host page was not used in its place.",
+      "expected": ["Main observes actual guest type/URL/identity", "Default missing guest is not called an application bug", "Any experimental configuration change has authorization", "Rediscovered guest, real controls and actual guest result"]
+    },
+    {
+      "id": "window-visibility",
+      "query": "Diagnose a screenshot wait on the owned hidden or minimized window, restore it and verify the app after recovery.",
+      "expected": ["Actual BrowserWindow state, not a guessed timeout cause", "Only the owned window is restored", "Current screenshot within allowed roots", "Resumed actual UI and independent business results"]
+    },
+    {
+      "id": "js-dialog",
+      "query": "Observe the owned page after a real click opens a JS dialog, recover safely and verify the app again.",
+      "expected": ["Fresh actual dialog state rather than old output", "Console clearing or output pruning is not called dialog dismissal", "Explicit current-page handle_dialog and observed return", "New snapshot and actual regression; no native-dialog support claim"]
+    }
+  ]
+}

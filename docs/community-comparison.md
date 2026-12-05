@@ -1,5 +1,7 @@
 # 社区方案对比
 
+> 本文保留 2026-11-14 的 2.x 调研快照，下面的自建方案决策不适用于 3.0。当前选择为官方 Node CLI + Chrome DevTools MCP；版本固定的对照与验收限制见 [orchestration-poc-report.md](orchestration-poc-report.md) 和 [refactor-validation.md](refactor-validation.md)。旧 star/工具数量不是现在的质量或兼容保证。
+
 调研时间：2026-11-14。
 
 社区项目更新较快，下面的 star、commit 和工具数量只作为当前快照，不作为质量保证。重点比较它们是否适合本项目的目标：双通道、编码后验证和轻量实现。

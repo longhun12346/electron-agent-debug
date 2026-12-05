@@ -1,5 +1,7 @@
 # 原生模块调试评估
 
+> 3.0 的 JS 侧改为官方 Node CLI / Chrome DevTools MCP；原生样例与历史结果不表示新编排已完成原生/跨平台验收。评估只向 Agent 提供 query、必要源码与工具，不提供 root_cause 或标准答案。
+
 用来衡量 electron-runtime-debug Skill 的原生模块调试流程（`references/native.md`、`native-startup.md`）。它不在 CI 里运行。里面有三个故意写错的原生函数、一个调用它们的最小 Electron 应用，和三条评估。
 
 ## 内容

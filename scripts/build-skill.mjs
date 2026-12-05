@@ -1,124 +1,83 @@
-import { build } from "esbuild";
-import { builtinModules } from "node:module";
 import { createHash } from "node:crypto";
-import { readFile, readdir, mkdir, writeFile } from "node:fs/promises";
+import { lstat, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const check = process.argv.length === 3 && process.argv[2] === "--check";
-if (process.argv.length !== 2 && !check) throw new Error("Usage: build-skill.mjs [--check]");
 const skill = path.join(root, "skill/electron-runtime-debug");
-const destination = path.join(skill, "runtime");
+const check = process.argv.length === 3 && process.argv[2] === "--check";
+if (process.argv.length !== 2 && !check) throw new Error("usage: build-skill.mjs [--check]");
+
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
-const skillVersion = (await readFile(path.join(skill, "VERSION.md"), "utf8"))
-  .match(/^## (\d+\.\d+\.\d+)\b/mu)?.[1];
-if (!skillVersion) throw new Error("VERSION.md must identify the Skill release");
-const builtins = new Set(builtinModules.flatMap((name) => [name, `node:${name}`]));
-const result = await build({
-  absWorkingDir: root,
-  entryPoints: ["src/index.ts"],
-  outfile: "server.cjs",
-  bundle: true,
-  platform: "node",
-  format: "cjs",
-  target: "node20",
-  sourcemap: false,
-  minifyWhitespace: true,
-  legalComments: "inline",
-  metafile: true,
-  write: false,
-  logLevel: "silent",
-  plugins: [{
-    name: "self-contained-runtime",
-    setup(builder) {
-      builder.onLoad({ filter: /[\\/]src[\\/]version\.ts$/ }, () => ({
-        contents: `export const version = ${JSON.stringify(pkg.version)};`,
-        loader: "js",
-      }));
-      // ws's optional native accelerators are unnecessary on supported Node versions.
-      builder.onResolve({ filter: /^(bufferutil|utf-8-validate)$/ }, ({ path: name }) =>
-        ({ path: name, namespace: "disabled-native" }));
-      builder.onLoad({ filter: /.*/, namespace: "disabled-native" }, () =>
-        ({ contents: 'throw new Error("Optional native accelerator is not included");', loader: "js" }));
-    },
-  }],
-});
-if (result.warnings.length) throw new Error(JSON.stringify(result.warnings));
-for (const output of Object.values(result.metafile.outputs)) {
-  for (const imported of output.imports) {
-    if (imported.external && !builtins.has(imported.path)) {
-      throw new Error(`Unbundled runtime dependency: ${imported.path}`);
-    }
-  }
+const lock = JSON.parse(await readFile(path.join(root, "package-lock.json"), "utf8"));
+const entry = await readFile(path.join(skill, "SKILL.md"), "utf8");
+const name = entry.match(/^name:\s*([a-z0-9-]+)\s*$/mu)?.[1];
+const version = (await readFile(path.join(skill, "VERSION.md"), "utf8")).match(/^## (\d+\.\d+\.\d+)\b/mu)?.[1];
+if (name !== "electron-runtime-debug" || !version) throw new Error("Invalid Skill name/version");
+if (pkg.version !== version || lock.version !== version || lock.packages[""].version !== version) {
+  throw new Error("package.json, package-lock.json and VERSION.md must identify the same release");
+}
+if (Object.keys(pkg.dependencies ?? {}).length || Object.keys(pkg.devDependencies ?? {}).length) {
+  throw new Error("The instruction-only repository must not bundle server/adapter dependencies");
 }
 
-// Preserve the licenses of every dependency whose code is present in the bundle.
-const packages = new Map();
-for (const input of Object.keys(result.metafile.inputs).sort()) {
-  if (!input.startsWith("node_modules/")) continue;
-  let directory = path.dirname(path.join(root, input));
-  while (directory.startsWith(path.join(root, "node_modules"))) {
-    try {
-      const metadata = JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"));
-      if (metadata.name && metadata.version) {
-        packages.set(`${metadata.name}@${metadata.version}`, { directory, metadata });
-        break;
-      }
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
-    directory = path.dirname(directory);
-  }
+const license = await readFile(path.join(root, "LICENSE"));
+if (check) {
+  if (!license.equals(await readFile(path.join(skill, "LICENSE")))) throw new Error("Stale packaged LICENSE");
+} else {
+  await writeFile(path.join(skill, "LICENSE"), license);
 }
-const notices = [await readFile(path.join(root, "LICENSE"), "utf8")];
-for (const [name, { directory, metadata }] of [...packages].sort(([a], [b]) => a.localeCompare(b, "en"))) {
-  const licenses = (await readdir(directory)).filter((name) => /^(licen[cs]e|notice)([.-].*)?$/iu.test(name)).sort();
-  if (!licenses.length) throw new Error(`Missing license text for bundled dependency: ${name}`);
-  notices.push(`\n---\n${name} (${metadata.license ?? "see license text"})\n`);
-  for (const license of licenses) notices.push(await readFile(path.join(directory, license), "utf8"));
-}
-async function sourceFiles(directory) {
+
+async function filesIn(directory, prefix = "") {
   const files = [];
-  for (const entry of await readdir(path.join(root, directory), { withFileTypes: true })) {
-    const relative = `${directory}/${entry.name}`;
-    if (entry.isDirectory()) files.push(...await sourceFiles(relative));
-    else if (entry.isFile()) files.push(relative);
-    else throw new Error(`Unexpected source entry: ${relative}`);
+  for (const item of (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name, "en"))) {
+    const relative = prefix ? `${prefix}/${item.name}` : item.name;
+    if (item.isSymbolicLink()) throw new Error(`Linked package entry: ${relative}`);
+    if (item.isDirectory()) files.push(...await filesIn(path.join(directory, item.name), relative));
+    else if (item.isFile()) {
+      if (relative === "manifest.json") continue;
+      if (!relative.endsWith(".md") && relative !== "LICENSE") {
+        throw new Error(`Unexpected executable/data in instruction package: ${relative}`);
+      }
+      files.push(relative);
+    } else throw new Error(`Unsupported package entry: ${relative}`);
   }
   return files;
 }
-const sourceHash = createHash("sha256");
-for (const filename of [...await sourceFiles("src"), ...await sourceFiles("scripts"),
-  "package.json", "package-lock.json"].sort()) {
-  const bytes = (await readFile(path.join(root, filename), "utf8")).replace(/\r\n/gu, "\n");
-  sourceHash.update(`${filename}\0${Buffer.byteLength(bytes)}\0`).update(bytes);
-}
-const files = {
-  "launch.cjs": Buffer.from((await readFile(path.join(root, "scripts/skill-launcher.cjs"), "utf8")).replace(/\r\n/gu, "\n")),
-  "server.cjs": result.outputFiles[0].contents,
-  "THIRD_PARTY_LICENSES.txt": Buffer.from(notices.join("\n").replace(/\r\n/gu, "\n")),
-};
-const manifest = {
-  schemaVersion: 1, skillVersion, mcpVersion: pkg.version, entry: "server.cjs",
-  sourceDigest: sourceHash.digest("hex"),
-  files: Object.fromEntries(Object.entries(files).map(([name, bytes]) =>
-    [name, createHash("sha256").update(bytes).digest("hex")])),
-};
-const artifacts = {
-  ...files, "manifest.json": Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`),
-};
-if (!check) await mkdir(destination, { recursive: true });
-for (const [filename, bytes] of Object.entries(artifacts)) {
-  if (check) {
-    if (!Buffer.from(bytes).equals(await readFile(path.join(destination, filename)))) {
-      throw new Error(`Stale Skill runtime: ${filename}; run npm run build:skill`);
+
+const hashes = {};
+for (const filename of (await filesIn(skill)).sort()) {
+  const contents = await readFile(path.join(skill, filename));
+  if (filename.endsWith(".md")) {
+    const text = contents.toString("utf8");
+    const links = [
+      ...[...text.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu)].map(match => match[1]),
+      ...[...text.matchAll(/^\s*\[[^\]]+\]:\s*(\S+)/gmu)].map(match => match[1]),
+    ];
+    for (const href of links) {
+      if (/^(?:https?:|mailto:|#)/iu.test(href)) continue;
+      const target = path.resolve(skill, path.dirname(filename), decodeURIComponent(href.split("#")[0]));
+      const relative = path.relative(skill, target);
+      if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+        throw new Error(`Reference escapes instruction package: ${filename} -> ${href}`);
+      }
+      if (!(await lstat(target)).isFile()) throw new Error(`Missing packaged reference: ${filename} -> ${href}`);
     }
-  } else {
-    await writeFile(path.join(destination, filename), bytes);
   }
+  hashes[filename] = createHash("sha256").update(contents).digest("hex");
 }
-console.log(JSON.stringify({
-  skillVersion, mcpVersion: pkg.version, bundleBytes: files["server.cjs"].byteLength,
-  bundledPackages: packages.size, sourceDigest: manifest.sourceDigest,
-}));
+const manifest = {
+  schemaVersion: 2,
+  kind: "instruction-only",
+  name,
+  skillVersion: version,
+  files: hashes,
+};
+const bytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
+const target = path.join(skill, "manifest.json");
+if (check) {
+  if (!bytes.equals(await readFile(target))) throw new Error("Stale instruction manifest; run npm run build:skill");
+} else {
+  await writeFile(target, bytes);
+}
+console.log(JSON.stringify({ kind: manifest.kind, skillVersion: version, packagedFiles: Object.keys(hashes).length }));

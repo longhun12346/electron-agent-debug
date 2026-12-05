@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const source = path.join(root, "skill/electron-runtime-debug");
+const python = ["python3", "python"].find(command => {
+  const result = spawnSync(command, ["--version"], { encoding: "utf8", timeout: 10_000 });
+  const match = `${result.stdout ?? ""}${result.stderr ?? ""}`.match(/Python 3\.(\d+)/u);
+  return result.status === 0 && match && Number(match[1]) >= 9;
+});
+
+async function temporary(t) {
+  const directory = await mkdtemp(path.join(tmpdir(), "electron-skill-test-"));
+  t.after(async () => {
+    const actual = await realpath(directory);
+    const parent = await realpath(tmpdir());
+    assert.equal(path.dirname(actual).toLowerCase(), parent.toLowerCase());
+    assert.ok(path.basename(actual).startsWith("electron-skill-test-"));
+    await rm(actual, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
+  return directory;
+}
+
+async function files(directory, prefix = "") {
+  const result = [];
+  for (const item of await readdir(path.join(directory, prefix), { withFileTypes: true })) {
+    assert.equal(item.isSymbolicLink(), false, "instruction package must not contain links");
+    const filename = path.join(prefix, item.name);
+    if (item.isDirectory()) result.push(...await files(directory, filename));
+    else result.push(filename.replaceAll("\\", "/"));
+  }
+  return result.sort();
+}
+
+async function clone(t) {
+  const directory = await temporary(t);
+  await mkdir(path.join(directory, "scripts"));
+  await mkdir(path.join(directory, "skill"));
+  await cp(source, path.join(directory, "skill/electron-runtime-debug"), { recursive: true });
+  for (const name of ["package.json", "package-lock.json", "LICENSE"]) {
+    await cp(path.join(root, name), path.join(directory, name));
+  }
+  for (const name of ["build-skill.mjs", "package-skill.py"]) {
+    await cp(path.join(root, "scripts", name), path.join(directory, "scripts", name));
+  }
+  return directory;
+}
+
+function build(directory, check = false) {
+  return spawnSync(process.execPath, ["scripts/build-skill.mjs", ...(check ? ["--check"] : [])],
+    { cwd: directory, encoding: "utf8", timeout: 15_000 });
+}
+
+test("instruction manifest covers exact bytes and the package has no runtime", async () => {
+  const manifest = JSON.parse(await readFile(path.join(source, "manifest.json"), "utf8"));
+  assert.equal(manifest.kind, "instruction-only");
+  assert.equal(manifest.schemaVersion, 2);
+  assert.equal(manifest.name, "electron-runtime-debug");
+  const actual = await files(source);
+  assert.deepEqual(actual, [...Object.keys(manifest.files), "manifest.json"].sort());
+  for (const [name, digest] of Object.entries(manifest.files)) {
+    assert.ok(name.endsWith(".md") || name === "LICENSE", `executable/data cannot ship: ${name}`);
+    assert.equal(createHash("sha256").update(await readFile(path.join(source, name))).digest("hex"), digest);
+  }
+  assert.deepEqual(await readFile(path.join(source, "LICENSE")), await readFile(path.join(root, "LICENSE")));
+});
+
+test("the orchestration repository does not retain old server sources, clients or exclusive TS tests", async () => {
+  for (const name of ["src", "tsconfig.json", "tsconfig.check.json", "scripts/skill-launcher.cjs",
+    "tests/helpers/mcp-process.ts", "tests/helpers/fake-electron-app.cjs", "tests/helpers/isolated-runtime-guard.cjs"]) {
+    await assert.rejects(lstat(path.join(root, name)), { code: "ENOENT" }, `old implementation still present: ${name}`);
+  }
+  assert.deepEqual((await readdir(path.join(root, "tests"))).filter(name => name.endsWith(".test.ts")), []);
+});
+
+test("package, lock, Skill, plugin and marketplace use one release identity without bundled tools", async () => {
+  const read = async name => JSON.parse(await readFile(path.join(root, name), "utf8"));
+  const pkg = await read("package.json");
+  const lock = await read("package-lock.json");
+  const manifest = await read("skill/electron-runtime-debug/manifest.json");
+  const plugin = await read(".claude-plugin/plugin.json");
+  const market = await read(".claude-plugin/marketplace.json");
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[""].version, pkg.version);
+  assert.equal(Object.keys(lock.packages).length, 1);
+  assert.equal(manifest.skillVersion, pkg.version);
+  assert.equal(plugin.version, pkg.version);
+  assert.equal(plugin.name, manifest.name);
+  assert.equal(pkg.dependencies, undefined);
+  assert.equal(pkg.devDependencies, undefined);
+  assert.equal(plugin.mcpServers, undefined);
+  const entry = market.plugins.find(value => value.name === plugin.name);
+  assert.ok(entry);
+  assert.equal(path.resolve(root, entry.source), root);
+  assert.equal(entry.mcpServers, undefined);
+  assert.equal(path.resolve(root, plugin.skills[0]), path.dirname(source));
+  assert.deepEqual((await read("skills.sh.json")).paths, ["./skill"]);
+});
+
+test("reproducible ZIP installs exact portable bytes in a directory with spaces", async t => {
+  assert.ok(python, "Python 3.9+ is required for real archive verification");
+  const directory = await clone(t);
+  const run = (...args) => spawnSync(python, args, { cwd: directory, encoding: "utf8", timeout: 30_000 });
+  for (const archive of ["first.zip", "repeat.zip"]) {
+    const result = run("scripts/package-skill.py", archive);
+    assert.equal(result.status, 0, result.stderr);
+  }
+  assert.deepEqual(await readFile(path.join(directory, "first.zip")), await readFile(path.join(directory, "repeat.zip")));
+  const installed = path.join(directory, "installation with spaces");
+  const extracted = run("-c", "import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])", "first.zip", installed);
+  assert.equal(extracted.status, 0, extracted.stderr);
+  for (const name of await files(source)) {
+    assert.deepEqual(await readFile(path.join(installed, "electron-runtime-debug", name)), await readFile(path.join(source, name)));
+  }
+});
+
+test("check and archive reject changed or missing packaged files", async t => {
+  assert.ok(python, "Python 3.9+ is required");
+  for (const mode of ["changed", "missing"]) {
+    const directory = await clone(t);
+    const target = path.join(directory, "skill/electron-runtime-debug/references/node-cli.md");
+    if (mode === "changed") await writeFile(target, "# Modified without updating the manifest\n");
+    else await rm(target);
+    const checked = build(directory, true);
+    assert.notEqual(checked.status, 0, `${mode} source unexpectedly passed manifest check`);
+    const archived = spawnSync(python, ["scripts/package-skill.py", "bad.zip"],
+      { cwd: directory, encoding: "utf8", timeout: 15_000 });
+    assert.notEqual(archived.status, 0, `${mode} source unexpectedly produced a valid release`);
+  }
+});
+
+test("build rejects executable additions and escaping references rather than signing them", async t => {
+  for (const mode of ["executable", "escape"]) {
+    const directory = await clone(t);
+    const skill = path.join(directory, "skill/electron-runtime-debug");
+    if (mode === "executable") await writeFile(path.join(skill, "server.cjs"), "process.stdout.write('unexpected');");
+    else {
+      await writeFile(path.join(directory, "outside.md"), "# Not part of the Skill");
+      await writeFile(path.join(skill, "references/node-cli.md"), "[outside](../../outside.md)\n");
+    }
+    const result = build(directory);
+    assert.notEqual(result.status, 0, `${mode} addition was accepted`);
+    assert.match(result.stderr, mode === "executable" ? /Unexpected executable/u : /Reference escapes/u);
+  }
+});

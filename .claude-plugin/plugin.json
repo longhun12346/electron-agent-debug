@@ -1,0 +1,11 @@
+{
+  "name": "electron-runtime-debug",
+  "version": "3.0.0",
+  "description": "Instruction-only Electron runtime debugging with the official Node inspector CLI and external Chrome DevTools MCP.",
+  "author": {
+    "name": "longhun12346"
+  },
+  "homepage": "https://github.com/longhun12346/electron-agent-debug",
+  "license": "MIT",
+  "skills": ["./skill/"]
+}

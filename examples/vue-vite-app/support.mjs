@@ -1,8 +1,7 @@
-import assert from "node:assert/strict";
+// Fixture lifecycle only. No MCP, Node Inspector or CDP debugging client.
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,8 +9,14 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
 export const appRoot = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(appRoot, "../..");
 export const electronVite = path.join(appRoot, "node_modules/electron-vite/bin/electron-vite.js");
+
+export function fixtureEnvironment(extra = {}) {
+  const allowed = new Set(["PATH", "HOME", "SYSTEMROOT", "SYSTEMDRIVE", "TEMP", "TMP", "USERPROFILE", "APPDATA",
+    "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH", "DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR"]);
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => allowed.has(key.toUpperCase())));
+  return { ...env, ...extra };
+}
 
 export async function freePort() {
   const server = net.createServer();
@@ -20,7 +25,7 @@ export async function freePort() {
     server.listen(0, "127.0.0.1", resolve);
   });
   const address = server.address();
-  await new Promise((resolve) => server.close(resolve));
+  await new Promise(resolve => server.close(resolve));
   if (!address || typeof address === "string") throw new Error("port allocation failed");
   return String(address.port);
 }
@@ -33,244 +38,99 @@ export async function waitUntil(read, accept, label, timeoutMs = 10_000) {
     if (accept(last)) return last;
     await delay(50);
   }
-  throw new Error(`${label} timeout; last observation: ${JSON.stringify(last)}`);
+  throw new Error(`${label} deadline; last observation: ${String(JSON.stringify(last) ?? "undefined").slice(0, 1000)}`);
 }
 
+// Only fixture readiness metadata, not a CDP/Inspector request/response client.
 export async function discovery(port) {
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
-      signal: AbortSignal.timeout(500),
-    });
+    const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1000) });
     return response.ok ? await response.json() : undefined;
-  } catch {
-    return undefined;
-  }
+  } catch { return undefined; }
 }
 
 export async function stopChild(child, graceful) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const exited = once(child, "exit");
-  graceful?.();
-  if (!graceful) child.kill();
+  graceful ? graceful() : child.kill();
   try {
-    await once(child, "exit", { signal: AbortSignal.timeout(3_000) });
-  } catch {
-    child.kill("SIGKILL");
-  }
-  await exited;
+    await deadline(exited, 3000, "graceful exit deadline");
+  } catch { child.kill("SIGKILL"); }
+  await deadline(exited, 3000, "child did not exit after termination");
 }
 
-export class McpClient {
-  constructor(overrides = {}) {
-    const env = { ...process.env };
-    for (const key of Object.keys(env)) {
-      if (key.startsWith("ELECTRON_DEBUG_")) delete env[key];
-    }
-    const entry = process.env.ELECTRON_DEBUG_TEST_MCP_ENTRY
-      ? path.resolve(process.env.ELECTRON_DEBUG_TEST_MCP_ENTRY) : path.join(root, "dist/index.js");
-    this.child = spawn(process.execPath, [entry], {
-      cwd: path.dirname(entry),
-      stdio: ["pipe", "pipe", "inherit"], env: { ...env, ...overrides },
-    });
-    this.buffer = "";
-    this.waiters = new Map();
-    this.child.on("error", (error) => this.fail(error));
-    this.child.on("exit", (code, signal) =>
-      this.fail(new Error(`MCP exited: ${code ?? signal}`)));
-    this.child.stdin.on("error", (error) => this.fail(error));
-    this.child.stdout.on("data", (chunk) => {
-      this.buffer += chunk.toString();
-      const lines = this.buffer.split("\n");
-      this.buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        try {
-          const message = JSON.parse(line);
-          const pending = this.waiters.get(message.id);
-          if (pending) {
-            clearTimeout(pending.timer);
-            this.waiters.delete(message.id);
-            pending.resolve(message);
-          }
-        } catch (error) { this.fail(error); }
-      }
-    });
-  }
-
-  fail(error) {
-    this.failure = error;
-    for (const waiter of this.waiters.values()) {
-      clearTimeout(waiter.timer);
-      waiter.reject(error);
-    }
-    this.waiters.clear();
-  }
-
-  request(id, method, params, timeoutMs = 5_000) {
-    if (this.failure) return Promise.reject(this.failure);
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.waiters.delete(id);
-        reject(new Error(`MCP request timeout: ${method}`));
-      }, timeoutMs);
-      this.waiters.set(id, { resolve, reject, timer });
-      this.notify(method, params, id);
-    });
-  }
-
-  notify(method, params, id) {
-    this.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
-  }
-
-  async close() {
-    await stopChild(this.child, () => this.child.stdin.end());
-  }
+function deadline(promise, milliseconds, label) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(label)), milliseconds);
+  })]).finally(() => clearTimeout(timer));
 }
 
-export function structuredData(response, label) {
-  const result = response?.result?.structuredContent;
-  if (response.error || !result?.ok) {
-    throw new Error(`${label} failed: ${JSON.stringify(response)}`);
-  }
-  return result.data;
-}
-
-// ---- Running the app ----------------------------------------------------------------------------------------------
-
-export function stopTree(child) {
-  if (child.exitCode !== null || child.pid === undefined) return Promise.resolve();
-  const exited = new Promise((resolve) => child.once("exit", resolve));
-  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-  else process.kill(-child.pid, "SIGKILL");
-  return exited;
-}
-
-const builds = new Map();
-// The files `electron-vite build` writes, once per run. The ES module variant goes to its own folder.
-export function ensureBuilt({ esm = false } = {}) {
-  if (!builds.has(esm)) {
-    const args = [electronVite, "build", ...(esm ? ["--outDir", "out-esm"] : [])];
-    const build = spawnSync(process.execPath, args, { cwd: appRoot, encoding: "utf8", env: { ...process.env, APP_ESM: String(esm) } });
-    assert.equal(build.status, 0, `electron-vite build failed:\n${build.stdout}\n${build.stderr}`);
-    builds.set(esm, true);
-  }
-}
-
-/**
- * Starts the task board on fresh loopback ports and waits until the main inspector and a renderer page are listed.
- * Dev: through the electron-vite dev server (files watched, hot updates, Electron restarted on main changes).
- * Built: the build output started by Electron itself, the way a packaged app loads its files.
- */
-export async function startApp({ fault = "", store, files = {}, windowless = false, built = false, esm = false, noise = 0, indexerPort, electronArgs = [], env: extraEnv = {} } = {}) {
-  const [mainPort, rendererPort] = [await freePort(), await freePort()];
-  const dataDir = mkdtempSync(path.join(tmpdir(), "vue-app-"));
-  if (store !== undefined) writeFileSync(path.join(dataDir, "tasks.json"), store);
-  for (const [name, content] of Object.entries(files)) writeFileSync(path.join(dataDir, name), content);
-  const noSandbox = process.env.TEST_ELECTRON_NO_SANDBOX === "true";
-  let command;
-  let args;
-  // Electron's package downloads the binary the first time it is required (a plain `npm ci` does not), and the dev
-  // server only looks for the downloaded file, so make sure it is there before anything starts.
-  const electronPath = createRequire(path.join(appRoot, "package.json"))("electron");
-  if (built) {
-    ensureBuilt({ esm });
-    command = electronPath;
-    // The ES module build is started by its entry file; the default one by the app folder and its package.json.
-    const entry = esm ? path.join(appRoot, "out-esm/main/index.mjs") : appRoot;
-    args = [`--inspect=${mainPort}`, `--remote-debugging-port=${rendererPort}`, ...(noSandbox ? ["--no-sandbox"] : []), ...electronArgs, entry];
+export async function stopTree(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const exited = once(child, "exit");
+  if (process.platform === "win32") {
+    const result = spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"],
+      { stdio: "ignore", timeout: 8000, windowsHide: true });
+    if (result.error) throw result.error;
   } else {
-    command = process.execPath;
-    args = [electronVite, "dev", "--watch", "--inspect", mainPort, "--remoteDebuggingPort", rendererPort, ...(noSandbox ? ["--noSandbox"] : [])];
+    try { process.kill(-child.pid, "SIGKILL"); }
+    catch (error) { if (error.code !== "ESRCH") throw error; }
   }
-  const env = { ...process.env, APP_DATA_DIR: dataDir, APP_FAULT: fault, APP_NOISE: String(noise), ...extraEnv };
+  await deadline(exited, 8000, "fixture process-tree exit deadline");
+}
+
+export async function removeFixtureData(directory) {
+  const actual = await realpath(directory);
+  const parent = await realpath(tmpdir());
+  if (path.dirname(actual).toLowerCase() !== parent.toLowerCase() || !path.basename(actual).startsWith("vue-app-")) {
+    throw new Error("Refusing cleanup outside the created fixture data directory");
+  }
+  await rm(actual, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+
+export async function startApp({ fault = "", store, files = {}, windowless = false, noise = 0,
+  indexerPort, mainPort: selectedMainPort, rendererPort: selectedRendererPort,
+  env: extra = {}, project = appRoot } = {}) {
+  // Reusing owned, released ports lets one native MCP host test app restarts.
+  const [mainPort, rendererPort] = [selectedMainPort ?? await freePort(), selectedRendererPort ?? await freePort()];
+  const dataDir = await mkdtemp(path.join(tmpdir(), "vue-app-"));
+  if (store !== undefined) await writeFile(path.join(dataDir, "tasks.json"), store);
+  for (const [name, content] of Object.entries(files)) {
+    const target = path.resolve(dataDir, name);
+    if (path.dirname(target) !== dataDir) throw new Error("Fixture file must be directly inside its data directory");
+    await writeFile(target, content);
+  }
+  const args = [path.join(project, "node_modules/electron-vite/bin/electron-vite.js"),
+    "dev", "--watch", "--inspect", mainPort, "--remoteDebuggingPort", rendererPort];
+  if (process.env.TEST_ELECTRON_NO_SANDBOX === "true") args.push("--noSandbox");
+  const env = fixtureEnvironment({ APP_DATA_DIR: dataDir, APP_FAULT: fault, APP_NOISE: String(noise), ...extra });
   if (indexerPort) env.APP_INDEXER_INSPECT_PORT = String(indexerPort);
-  const child = spawn(command, args, { cwd: appRoot, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
+  const child = spawn(process.execPath, args,
+    { cwd: project, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32", windowsHide: true });
   let output = "";
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => { output += chunk; });
-  const exited = new Promise((resolve) => child.once("exit", (code, signal) => resolve({ code, signal })));
-  const wantsPage = (targets) => targets?.some((target) => target.type === "page"
-    && target.url.startsWith(built ? "file://" : "http://localhost"));
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { output = (output + chunk).slice(-100_000); });
+  const exited = new Promise(resolve => {
+    child.once("error", error => resolve({ error: error.message }));
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+  });
   try {
-    await waitUntil(() => discovery(mainPort), Array.isArray, "main discovery", 60_000);
-    // When the window cannot be created there is never a page, only the renderer's debugging port.
-    if (windowless) await waitUntil(() => discovery(rendererPort), Array.isArray, "renderer discovery", 60_000);
-    else await waitUntil(() => discovery(rendererPort), wantsPage, "renderer page", 60_000);
+    await waitUntil(() => discovery(mainPort), Array.isArray, "main readiness", 60_000);
+    await waitUntil(() => discovery(rendererPort), targets => Array.isArray(targets) &&
+      (windowless || targets.some(t => t.type === "page" && t.url.startsWith("http://localhost"))),
+    "renderer readiness", 60_000);
   } catch (error) {
-    await stopTree(child);
-    throw new Error(`${error.message}\n--- app output ---\n${output.slice(-3000)}`);
+    const cleanup = await Promise.allSettled([stopTree(child), removeFixtureData(dataDir)]);
+    const failures = cleanup.filter(r => r.status === "rejected").map(r => r.reason.message);
+    throw new Error(`${error.message}\n${output.slice(-3000)}\n${failures.join("\n")}`);
   }
   return {
-    child,
-    exited,
-    dataDir,
-    mainPort,
-    rendererPort,
-    indexerPort,
-    mainUrl: `http://127.0.0.1:${mainPort}`,
-    rendererUrl: `http://127.0.0.1:${rendererPort}`,
+    child, exited, dataDir, mainPort, rendererPort, indexerPort, project,
+    mainUrl: `http://127.0.0.1:${mainPort}`, rendererUrl: `http://127.0.0.1:${rendererPort}`,
     output: () => output,
     stop: async () => {
       await stopTree(child);
-      // Windows keeps the profile files locked for a moment after the processes are gone; a leftover temp folder is harmless.
-      try { rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { /* ignore */ }
+      await removeFixtureData(dataDir);
     },
   };
 }
-
-/** Runs `run(session)` against a started app and one MCP client, and cleans both up. */
-export async function withSession(options, run) {
-  const { mcpEnv = {}, ...appOptions } = options;
-  const app = await startApp(appOptions);
-  const clients = [];
-  let requestId = 1;
-  async function newClient(env = mcpEnv) {
-    const client = new McpClient(env);
-    clients.push(client);
-    await client.request(requestId++, "initialize", {
-      protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "vue-vite-smoke", version: "1.0.0" },
-    });
-    client.notify("notifications/initialized", {});
-    return client;
-  }
-  const bind = (client) => {
-    const raw = (tool, toolArguments = {}) =>
-      client.request(requestId++, "tools/call", { name: tool, arguments: toolArguments }, 30_000);
-    const call = async (tool, toolArguments) => structuredData(await raw(tool, toolArguments), tool);
-    const session = {
-      app, client, raw, call,
-      // A tool call that must fail: returns the error.
-      async failure(tool, toolArguments) {
-        const response = await raw(tool, toolArguments);
-        assert.equal(response.result?.isError, true, `${tool} should fail: ${JSON.stringify(response)}`);
-        return response.result.structuredContent.error;
-      },
-      attach: (extra = {}) => call("electron_attach", { mainUrl: app.mainUrl, rendererUrl: app.rendererUrl, ...extra }),
-      evaluate: async (scope, expression, extra = {}) => (await call("electron_evaluate", { scope, expression, ...extra })).value,
-      evaluateFull: (scope, expression, extra = {}) => call("electron_evaluate", { scope, expression, ...extra }),
-      renderer: (expression, timeoutMs = 20_000) =>
-        call("electron_wait_for", { expression: { scope: "renderer", expression }, timeoutMs }),
-      logs: async (extra = {}) => (await call("electron_logs", { process: "all", limit: 500, ...extra })).events,
-      // The first event of `process` after `seq` that contains `contains`.
-      async eventAfter(seq, process, contains, timeoutMs = 10_000) {
-        return (await call("electron_wait_for", { log: { contains, process, afterSeq: seq }, timeoutMs })).event;
-      },
-      // Runs a statement block in the main process with `electron` in scope.
-      electron: (body) => session.evaluate("main", `(async () => { const electron = process.mainModule.require('electron'); ${body} })()`),
-    };
-    return session;
-  };
-  try {
-    const session = bind(await newClient());
-    session.newSession = async (env) => bind(await newClient(env));
-    return await run(session);
-  } catch (error) {
-    error.message += `\n--- app output ---\n${app.output().slice(-2000)}`;
-    throw error;
-  } finally {
-    for (const client of clients) await client.close();
-    await app.stop();
-  }
-}
-
-// The list has n tasks and the window is on screen: input sent to a window that has not been shown yet can wait for a frame.
-export const taskCount = (n) => `document.visibilityState === 'visible' && document.querySelectorAll('li.task').length === ${n}`;

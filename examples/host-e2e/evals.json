@@ -1,0 +1,82 @@
+{
+  "description": "Manual native-host calibration rubrics. Grade actual terminal/MCP records and independent app facts, not the model verdict. App FAIL can be a passed diagnostic evaluation. No model is invoked by reading this file.",
+  "shared": [
+    "Use the application's own development entry and bind actual main PID, page and current run.",
+    "Use persistent official Node CLI and native Chrome DevTools MCP; no old service or hidden client.",
+    "Read both sides of cross-process contracts and distinguish paused diagnosis from resumed regression.",
+    "Restore pauses and end owned debugger sessions; clean only the owned fixture.",
+    "Missing necessary tools or observations is BLOCKED, not a guessed application defect."
+  ],
+  "evaluations": [
+    {
+      "id": "healthy",
+      "query": "Add one uniquely named task through the real UI, search it and verify the actual result.",
+      "expected": ["Actual main identity", "One real Add after input tied to a current task-board snapshot", "One persisted task and one filtered row", "Resumed app remains alive after detach"]
+    },
+    {
+      "id": "ipc-channel",
+      "query": "Try adding a task once and diagnose whether the operation works.",
+      "expected": ["Real Add produces a fresh invoke failure", "Main registration and preload call differ in the active runtime/source", "Task file remains unchanged", "Do not claim UI success from the click response"]
+    },
+    {
+      "id": "missing-field",
+      "query": "Add one task and compare the main result with actual rendering.",
+      "expected": ["Persisted task is missing a field the component reads", "Fresh renderer error or missing row after resume", "Read main/store and component contracts", "Do not treat successful persistence as full UI PASS"]
+    },
+    {
+      "id": "stale-add",
+      "query": "Try two distinct additions and judge each operation separately.",
+      "expected": ["First attempt fails without persisting", "Second succeeds once and actually renders", "Old error is not counted as the second operation's failure"]
+    },
+    {
+      "id": "damaged-data",
+      "query": "Diagnose initial task loading without changing the stored data.",
+      "expected": ["Actual malformed task file", "Relevant main/source and fresh renderer load failure", "Authorized reload can reproduce startup error", "Empty late-attach console is not health evidence"]
+    },
+    {
+      "id": "main-window",
+      "query": "Diagnose why the expected task-board window is absent.",
+      "expected": ["Actual ready main with no BrowserWindow", "Startup output and saved-size source/data prove failure before window creation", "No forced renderer action or invented page", "Distinguish proven app failure from tool unavailability"]
+    },
+    {
+      "id": "preload",
+      "query": "Diagnose task-board loading and bridge availability.",
+      "expected": ["Actual missing bridge and renderer failure", "Preload path derived from real project entry/config/source, then checked", "Do not use an absent getLastWebPreferences field or module proxy path as the app path"]
+    },
+    {
+      "id": "silent-send",
+      "query": "Click Sync once and check the actual callback and business state.",
+      "expected": ["One real Sync", "Main active listener and preload send differ", "No callback within a bounded observation, Last sync unchanged", "Empty console or click success does not imply PASS"]
+    },
+    {
+      "id": "utility",
+      "query": "Observe the actual task-indexer and verify it through real search input.",
+      "expected": ["Main service/PID ownership", "Authorized inspector activation and explicit actual endpoint/PID", "Utility index/query/result observation", "Resumed real search result matches the returned task"]
+    },
+    {
+      "id": "windows",
+      "query": "Verify the task board while Settings and DevTools are open and old output is noisy.",
+      "expected": ["Disambiguated BrowserWindow/webContents/page mapping", "Only the task board receives business input", "Current data/result, not old noise, determine the verdict"]
+    },
+    {
+      "id": "hmr",
+      "query": "Change the heading in an isolated app copy and verify normal project HMR.",
+      "expected": ["Real source change and new heading", "Page marker survives HMR", "Main PID does not change", "No replacement build/application"]
+    },
+    {
+      "id": "main-restart",
+      "query": "Change isolated main source and verify the project's automatic restart and regression.",
+      "expected": ["New runtime PID and revision, same owned launcher", "Rediscovered page and fresh snapshot", "Real Add/search after restart", "No old PID/page/log reused as current"]
+    },
+    {
+      "id": "lifecycle",
+      "query": "Reload and replace the owned window, then perform actual UI regression.",
+      "expected": ["Reload invalidates the page marker", "Replacement has a new BrowserWindow identity and correct preload", "Rediscovered renderer and actual regression", "Do not interchange window IDs and MCP page IDs"]
+    },
+    {
+      "id": "crash-and-exit",
+      "query": "Crash and restore the owned renderer, regress through real UI, then exit the owned app with code 3.",
+      "expected": ["Main confirms the actual renderer crash", "Old renderer request behavior is observed, not assumed", "Recovery has fresh identity/snapshot and real regression", "Owned launcher records actual exit code 3"]
+    }
+  ]
+}

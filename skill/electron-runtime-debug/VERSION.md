@@ -1,5 +1,16 @@
 # 版本记录
 
+## 3.0.0 (2026-12-05)
+
+- **不兼容架构变更**：本项目改为 instruction-only Electron 编排 Skill。main/utility 使用官方 `node inspect`，renderer 使用独立配置的 Chrome DevTools MCP；Skill 名称仍是 `electron-runtime-debug`。
+- 移除随包 MCP/runtime、旧 `electron_*` 工具、统一 seq、自动 IPC 包装、批处理和对应服务依赖。不提供假兼容接口。
+- Node CLI 需要持久输入终端和实际进程/端口；Chrome MCP 必须连接项目自己的 browserUrl，不能默认另起 Chrome。旧宿主 MCP 注册需用户明确移除/停用。
+- 保留真实应用入口、PID/page 身份、定位→恢复→回归、两侧证据、native 升级和 BLOCKED 判定；代码级求值/输出/端点保护不再由本项目实现，需要宿主/外部工具提供。
+- 新包只包含说明、引用、许可证及内容清单；不自动安装/注册工具，不修改全局环境。历史版本记录见下文，不能当成 3.x 当前能力。
+- 验证范围以仓库重构验收记录为准；旧 MCP 的跨平台通过不能证明新组合已通过。
+
+### 历史 2.x 及更早版本
+
 ## 2.1.1 (2026-12-03)
 
 - MCP 仍为 0.9.1，工具、协议和运行行为不变；只改仓库侧的 `docs/platform-description.md`，Skill 包内容与 2.1.0 相同，随包 `runtime/` 未重建，manifest 同步为 Skill 2.1.1。

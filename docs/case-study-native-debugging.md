@@ -1,5 +1,7 @@
 # 实战复盘：让 AI Agent 从 Electron 的 JS 调用一路调试到 C++ 原生断点
 
+> **历史 2.x 实战记录。** 文中的旧 MCP 工具和 seq 不再是 3.0 接口；当前 JS 侧由 Node CLI / Chrome DevTools MCP 编排，见 [native 指南](../skill/electron-runtime-debug/references/native.md)。保留本文作为原生问题的取证经验，不当成新组合已经验证的声明。
+
 > 当 Electron 应用通过 `koffi` 或 `.node` 调用原生模块返回值不对时，普通 Coding Agent 只能对着 JS 源码干猜。本文以本仓库自带的 `examples/native-eval` 为例，完整展示 `electron-agent-debug` 如何把调试链路从 Renderer / Main 进程一直打通到 C++ 原生源码断点，完成“定位 → 修改 → 编译部署 → 验证”闭环。
 
 ## 场景背景
