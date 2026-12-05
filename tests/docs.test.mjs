@@ -49,3 +49,12 @@ test("platform text exports UTF-8 and accepts only an exact description roundtri
   assert.notEqual(wrong.status, 0);
   assert.equal(JSON.parse(wrong.stdout).ok, false);
 });
+
+test("runtime CI prepares the locked Electron binary before starting the app", async () => {
+  const workflow = await readFile(path.join(root, ".github/workflows/ci.yml"), "utf8");
+  const fixture = workflow.indexOf("npm ci --prefix examples/vue-vite-app");
+  const installer = workflow.indexOf("node examples/vue-vite-app/node_modules/electron/install.js");
+  const regression = workflow.indexOf("npm run test:e2e");
+  assert.ok(fixture >= 0 && installer > fixture && regression > installer,
+    "npm ci alone does not prepare the locked Electron package's path.txt/binary");
+});

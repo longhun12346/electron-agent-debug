@@ -44,6 +44,13 @@ jobs:
           node-version: 24
       - name: Install locked fixture
         run: npm ci --prefix examples/vue-vite-app
+      - name: Prepare locked Electron binary
+        shell: pwsh
+        run: |
+          # This locked package has no postinstall; electron-vite needs path.txt before it can launch.
+          node examples/vue-vite-app/node_modules/electron/install.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node -e 'const fs=require("node:fs"),p=require("node:path"),d=p.resolve("examples/vue-vite-app/node_modules/electron"); const name=fs.readFileSync(p.join(d,"path.txt"),"utf8"); if(name!=="electron.exe" || !fs.existsSync(p.join(d,"dist",name))) throw new Error("Locked Electron binary is missing after preparation");'
       - name: Install fixed external tool and run the scripted regression
         shell: pwsh
         run: |

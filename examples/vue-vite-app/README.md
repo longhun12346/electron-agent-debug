@@ -9,7 +9,10 @@
 
 ```text
 npm ci --prefix examples/vue-vite-app
+node examples/vue-vite-app/node_modules/electron/install.js
 ```
+
+当前 lock 中的 Electron 包没有 `postinstall`，而 electron-vite 启动前直接读取其 `path.txt`；只运行 `npm ci` 不足以准备二进制。第二条命令显式调用已安装、已锁定包的官方安装入口，可能下载匹配的 Electron 二进制，须包含在安装授权内。CI 将准备与回归分开，缺二进制时不能算接入/业务通过。
 
 将 `CHROME_DEVTOOLS_CLI_ENTRY` 指向已安装的 `chrome-devtools-mcp@1.15.0`：
 
