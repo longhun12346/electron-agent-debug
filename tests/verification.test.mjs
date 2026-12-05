@@ -29,6 +29,17 @@ test("correct recorded observations pass, independent of a claimed final verdict
   verifyScenario("healthy", e);
 });
 
+test("startup window metadata cannot replace a fresh recorded renderer/main match", () => {
+  const e = valid();
+  const ready = structuredClone(e.main.windows);
+  e.main.windows = [{ title: "Electron", url: "" }];
+  e.main.queries[1].value = structuredClone(e.main.windows);
+  assert.throws(() => verifyScenario("healthy", e), /actual main window/u);
+  e.main.windows = ready;
+  e.main.queries.push({ expression: "electron.BrowserWindow.getAllWindows()", value: structuredClone(ready) });
+  verifyScenario("healthy", e);
+});
+
 for (const [name, change, reason] of [
   ["wrong main", e => { e.main.pid = 999; }, /wrong main PID/u],
   ["other launch", e => { e.main.parentPid = 999; }, /this launch/u],

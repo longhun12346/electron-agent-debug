@@ -20,6 +20,7 @@ export const scenarioOptions = {
 };
 
 const electron = 'process.mainModule.require("electron")';
+const windowQuery = `${electron}.BrowserWindow.getAllWindows().map(w=>({id:w.id,title:w.getTitle(),url:w.webContents.getURL()}))`;
 const readUi = `() => {
   const text = document.body.innerText;
   const counter = text.match(/(\\d+) open of (\\d+)/);
@@ -59,7 +60,7 @@ export async function runRuntimeScenario(name, { project, artifactRoot, keepArti
     main = await new NodeCliFixture(app.mainUrl).ready();
     const pid = await main.query("process.pid");
     const parentPid = await main.query("process.ppid");
-    const windows = await main.query(`${electron}.BrowserWindow.getAllWindows().map(w=>({id:w.id,title:w.getTitle(),url:w.webContents.getURL()}))`);
+    const windows = await main.query(windowQuery);
     evidence.main = { pid, parentPid, windows, queries: main.queries };
     evidence.expected.mainPid = pid;
     if (name === "main-window") {
@@ -74,6 +75,15 @@ export async function runRuntimeScenario(name, { project, artifactRoot, keepArti
     evidence.page = { id: pageId, ...renderer.evaluate(pageId, "() => ({title:document.title,url:location.href})") };
     if (name !== "preload") {
       await waitUntil(() => renderer.evaluate(pageId, readUi), ui => ui.heading === "Tasks", "Task Board ready", 15_000);
+    }
+    // Navigation/title propagation to BrowserWindow can lag behind the renderer.
+    // Keep the cross-process identity assertion; observe a current main snapshot instead of the startup one.
+    evidence.main.windows = await waitUntil(() => main.query(windowQuery),
+      current => current.some(w => w.title === evidence.page.title && w.url === evidence.page.url),
+      `main window matching renderer ${JSON.stringify(evidence.page)}`, 10_000);
+    if (JSON.stringify(windows) !== JSON.stringify(evidence.main.windows)) {
+      console.log(JSON.stringify({ scenario: name, kind: "main-window-metadata-refreshed",
+        previous: windows, current: evidence.main.windows }));
     }
     renderer.evaluate(pageId, `() => {
       globalThis.__fixtureEvents = [];
@@ -159,7 +169,12 @@ export async function runRuntimeScenario(name, { project, artifactRoot, keepArti
       if (!png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) throw new Error("Invalid screenshot");
     }
     await writeFile(path.join(outputDir, "evidence.json"), JSON.stringify(evidence, null, 2));
-    verifyScenario(name, evidence);
+    try { verifyScenario(name, evidence); }
+    catch (error) {
+      error.message += `\nIdentity observations: ${JSON.stringify({ mainPid: evidence.main.pid,
+        windows: evidence.main.windows, page: evidence.page })}`;
+      throw error;
+    }
     succeeded = true;
     return evidence;
   } finally {
