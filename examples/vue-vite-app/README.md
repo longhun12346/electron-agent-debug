@@ -45,6 +45,14 @@ node examples/vue-vite-app/smoke.mjs healthy utility
 | main-restart | 隔离副本 main 改动触发真实自动重启，新 PID/代码标记与恢复后输入 |
 | lifecycle | reload、替换窗口后重新发现页面与引用 |
 | crash-and-exit | main 控制崩溃/恢复，重新读取实际页面，项目启动进程报告退出码 |
+| utility-restart | 隔离副本的项目恢复策略、实际非零退出、新 utility PID/显式重新接入、索引与真实搜索 |
+| same-title-windows | 两个同名同 URL 窗口先拒绝歧义，再按所属窗口标记消歧，只操作正确页面 |
+| frames | 同源 iframe 的新快照 uid、真实输入/点击和子 frame 结果 |
+| webview | main 确认真实 guest；显式实验选项后发现，宿主文本框已聚焦的条件下选页/真实 click/type_text，核对 guest 结果、trusted 事件和宿主输入未被修改 |
+| window-visibility | main 核对隐藏/最小化状态，有界截图尝试，恢复所属窗口后有效 PNG 和真实回归 |
+| js-dialog | 真实点击产生 alert；清 console/裁剪旧输出后仍观察当前阻塞，显式 handle_dialog，恢复后真实回归 |
+
+默认 `npm run test:e2e` 包含上述 20 项；也可按名字单独运行。`E2E_ARTIFACT_ROOT` 可保存本次专项的私有文本证据，截图仍只由工具写入允许的系统临时目录，不因诊断目录选择而放宽 MCP roots。新增专项不暗中调用模型，不计入原 14 项真实 Agent 校准。
 
 失败前保存可用诊断/本地证据，清理本次进程与数据。测试驱动只调用官方 CLI，不实现调试协议，不能用于“补”实际 Agent 的终端能力。
 

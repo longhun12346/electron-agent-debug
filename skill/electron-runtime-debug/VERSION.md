@@ -1,6 +1,6 @@
 # 版本记录
 
-## 3.0.0 (2026-12-05，重构版本，未发布)
+## 3.0.0 (2026-12-05)
 
 - **不兼容架构变更**：本项目改为 instruction-only Electron 编排 Skill。main/utility 使用官方 `node inspect`，renderer 使用独立配置的 Chrome DevTools MCP；Skill 名称仍是 `electron-runtime-debug`。
 - 移除随包 MCP/runtime、旧 `electron_*` 工具、统一 seq、自动 IPC 包装、批处理和对应服务依赖。不提供假兼容接口。

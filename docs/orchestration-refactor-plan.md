@@ -4,6 +4,7 @@
 >
 > 本文保留初始调研与分阶段计划。3.0 需求/Skill/打包链路已迁移，旧自有服务已在相关新路径通过后删除；旧自有服务方向不再是目标契约。
 > 当前契约见 [requirements.md](requirements.md)、[architecture.md](architecture.md) 和 [SKILL.md](../skill/electron-runtime-debug/SKILL.md)，完成情况以 [refactor-validation.md](refactor-validation.md) 为准。下文的候选、待决定项和 PoC 阶段源码指当时版本，不覆盖最终选型或继承未验证能力。
+> 完整闭环另见 [refactor-closure.md](refactor-closure.md)：原 14 项通过不代表 §6.1 全部专项、合并与发布已经完成。
 > [plan.md](plan.md) 保留为历史方案，不覆盖。
 
 ## 1. 本轮范围与结论

@@ -33,7 +33,7 @@ metadata:
 1. **确认入口与工具**。读项目启动/回归说明；记录预期行为、启动命令和进程所有权。终端必须能持续发送 stdin；缺这个能力不要写 expect 或协议脚本，直接说明前提缺失。Chrome MCP 已可见就使用，不重复安装；缺工具按 [mcp-setup.md](references/mcp-setup.md) 处理。
 2. **接入并核对身份**。按 [node-cli.md](references/node-cli.md) 连接 main，读取实际 PID；只在需要 utility 时定位它。renderer 用 `list_pages` 显式选择目标，后续操作都提供当前 `pageId`。main 端口与 browserUrl 不互换，BrowserWindow ID 与 pageId 也不是同一编号。
 3. **让改动生效**。先观察既有 HMR/自动重启；main 变化要确认新 PID，preload 至少 reload，必要时用原入口重启。重新发现 page、重建日志基线与元素 uid，不能沿用旧对象。
-4. **定位与真实回归**。优先日志与小型同步状态查询；需要暂停/断点时明确处于定位阶段，随后 `cont` 恢复。UI 操作先 `take_snapshot`，再 `fill` / `click` / `press_key`，不能用 DOM `.click()`、赋值或直接调用业务 API 代替验收。工具与受控输入细节见 [renderer.md](references/renderer.md)。
+4. **定位与真实回归**。优先日志与小型同步状态查询；需要暂停/断点时明确处于定位阶段，随后 `cont` 恢复。UI 操作先 `take_snapshot`，再用实际 schema 的 `fill` / `click` / `press_key`，必要时按 [renderer.md](references/renderer.md) 的已验证条件使用 `type_text`。不能用 DOM `.click()`、赋值或直接调用业务 API 代替验收。
 5. **等待、取证、判定**。等明确的业务条件，不用固定 sleep 当证据。分别记录两个通道的操作前边界，以请求/业务标记与实际状态变化建立关联；不同工具的序号和时间戳不能直接证明因果。完整矩阵见 [evidence.md](references/evidence.md)。
 
 ## 常见误判

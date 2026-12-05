@@ -22,25 +22,30 @@ export class RendererFixture {
     const result = spawnSync(process.execPath, [this.entry, name, ...args, "--sessionId", this.sessionId],
       { cwd: root, env: fixtureEnvironment({ CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: "1", CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: "1" }),
         encoding: "utf8", timeout, windowsHide: true });
-    if (result.error || result.status !== 0) throw new Error(`Official Chrome CLI ${name} failed: ${result.error?.message ?? result.stderr.slice(-1500)}`);
     const params = {};
     if (["take_snapshot", "click", "fill", "press_key", "take_screenshot", "list_console_messages",
-      "navigate_page", "close_page"].includes(name)) {
+      "navigate_page", "close_page", "handle_dialog", "type_text", "select_page"].includes(name)) {
       params.pageId = Number(args[0]);
     }
     if (["click", "fill"].includes(name)) params.uid = args[1];
     if (name === "fill") params.value = args[2];
     if (name === "press_key") params.key = args[1];
+    if (name === "handle_dialog") params.action = args[1];
+    if (name === "type_text") params.text = args[1];
+    if (name === "select_page" && args.includes("--bringToFront=true")) params.bringToFront = true;
     if (name === "evaluate_script") {
       params.function = args[0];
       params.pageId = Number(args[args.indexOf("--pageId") + 1]);
     }
-    this.calls.push({ name, args: params, text: result.stdout, ok: true });
+    const ok = !result.error && result.status === 0;
+    this.calls.push({ name, args: params, text: result.stdout ?? "", ok });
+    if (!ok) throw new Error(`Official Chrome CLI ${name} failed: ${result.error?.message ??
+      `${result.stderr ?? ""}\n${result.stdout ?? ""}`.slice(-1500)}`);
     return result.stdout;
   }
-  start(url) {
+  start(url, extraArgs = []) {
     return this.command("start", ["--browserUrl", url, "--headless=false", "--allowUnrestrictedPaths=false",
-      "--usageStatistics=false", "--performanceCrux=false"]);
+      "--usageStatistics=false", "--performanceCrux=false", ...extraArgs]);
   }
   stop() { return this.command("stop"); }
   snapshot(pageId) { return this.command("take_snapshot", [String(pageId)]); }

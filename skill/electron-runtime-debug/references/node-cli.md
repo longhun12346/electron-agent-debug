@@ -52,6 +52,14 @@ debug> exec('process.getBuiltinModule("module").createRequire(process.execPath)(
 
 激活后的 Inspector 可能保留监听；退出 CLI 不等于关闭该端口。只有本次创建的实例才能按其所有权清理；他人的实例由用户决定。
 
+### utility 退出与重启
+
+utility 退出后，旧 CLI 的 prompt、旧 PID 和索引值都不是新进程的证据。结合项目的 `spawn`/`exit` 日志与 main 的当前 service/PID，确认实际退出码及项目是否有恢复策略；metrics 中没有进程只证明当前不存在，不能单独推导退出原因。
+
+由项目自己的恢复入口重启，不为接上调试器另 `fork` 一个替代 utility。恢复后重新定位 service/PID、确认实际端口，结束旧会话并连接新 PID；端口相同也要重新读 `process.pid`。索引重建/业务状态和恢复后的真实 UI 搜索必须一致，不能仅凭新 attach 成功判定恢复。
+
+3.0 补充案例在隔离项目副本里验证非零退出 23、项目恢复策略、新 utility PID、显式重新激活/接入和真实搜索；这不表示任意 Electron 项目天然有自动重启策略。
+
 ## 定位、恢复与退出
 
 ```text

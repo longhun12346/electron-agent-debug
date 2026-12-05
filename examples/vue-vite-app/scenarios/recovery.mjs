@@ -9,7 +9,7 @@ import { NodeCliFixture, RendererFixture } from "../tool-fixture.mjs";
 const electron = 'process.mainModule.require("electron")';
 export const recoveryNames = ["hmr", "main-restart", "lifecycle", "crash-and-exit"];
 
-async function copyProject() {
+export async function copyProject() {
   const directory = await mkdtemp(path.join(tmpdir(), "vue-project-"));
   for (const name of ["src", "package.json", "package-lock.json", "electron.vite.config.ts"]) {
     await cp(path.join(appRoot, name), path.join(directory, name), { recursive: true });
@@ -19,7 +19,7 @@ async function copyProject() {
   return directory;
 }
 
-async function removeProject(directory) {
+export async function removeProject(directory) {
   const actual = await realpath(directory);
   assert.equal(path.dirname(actual).toLowerCase(), (await realpath(tmpdir())).toLowerCase());
   assert.ok(path.basename(actual).startsWith("vue-project-"));

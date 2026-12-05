@@ -4,7 +4,7 @@ import { stripVTControlCharacters } from "node:util";
 function isOfficialNodeCliCommand(command) {
   return /\bnode(?:\.exe)?["']?\s+inspect\b/u.test(command) ||
     (/Get-Command\s+node\b/iu.test(command) &&
-     /Start-Process\s+-FilePath\s+\$node\b/iu.test(command) &&
+     /Start-Process\s+-FilePath\s+(?:\$node\b|\(Get-Command\s+node\)\.Source)/iu.test(command) &&
      /-ArgumentList\s+@\(\s*["']inspect["']/iu.test(command));
 }
 
@@ -54,19 +54,21 @@ export function callsFromTraffic(traffic) {
   for (const row of traffic) {
     const message = row.message;
     if (!message) continue;
+    // Legacy logs are one confirmed provider stream. New producers carry an independent ID.
+    const key = JSON.stringify([row.traceSessionId ?? "legacy", message.id]);
     if (row.direction === "request") {
-      pending.delete(message.id);
+      pending.delete(key);
       if (message.method !== "tools/call") continue;
       const call = { name: message.params.name, args: message.params.arguments ?? {}, ok: false, text: "" };
       calls.push(call);
-      pending.set(message.id, call);
+      pending.set(key, call);
     } else if (row.direction === "response") {
-      const call = pending.get(message.id);
+      const call = pending.get(key);
       if (!call) continue;
       const response = message.result;
       call.ok = Boolean(response && !response.isError);
       call.text = response?.content?.filter(c => c.type === "text").map(c => c.text).join("\n") ?? "";
-      pending.delete(message.id);
+      pending.delete(key);
     }
   }
   return calls;

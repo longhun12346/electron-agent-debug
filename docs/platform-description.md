@@ -1,6 +1,6 @@
 # 平台描述
 
-本文件是 3.0 描述草稿，不进入 Skill 包，不表示已发布。导出由 `scripts/platform-text.mjs` 完成；发布/更新需单独授权。
+本文件维护 3.0 平台描述，不进入 Skill 包。导出由 `scripts/platform-text.mjs` 完成，不代表平台已经更新；实际发布/刷新状态见 [闭环清单](refactor-closure.md)，对外更新需相应授权。
 
 ## 简要描述
 

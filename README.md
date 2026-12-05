@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-> **3.0 architecture refactor, not yet published.** `electron-runtime-debug` is an instruction-only Skill that orchestrates the official Node inspector CLI and Chrome DevTools MCP. It does not ship a debugger or MCP server.
+> **3.0: instruction-only orchestration.** `electron-runtime-debug` orchestrates the official Node inspector CLI and Chrome DevTools MCP. It does not ship a debugger or MCP server.
 
 ![Orchestration architecture](assets/architecture-overview.svg)
 
@@ -31,10 +31,10 @@ This is not general browser automation, a packaged/production debugger or post-m
 
 ## Install and prepare
 
-The source for the unpublished 3.0 refactor is in `skill/electron-runtime-debug/`. Copy that folder into the project's supported Skill directory, or install the released Skill through your normal installer after publication. Obtain permission before overwriting an existing installation or changing host configuration.
+The Skill source is in `skill/electron-runtime-debug/`. Copy that folder into the project's supported Skill directory, or use your normal installer. Obtain permission before overwriting an existing installation or changing host configuration.
 
 ```text
-# For a published repository version, not a claim that this working branch is already released:
+# Install from the repository's default branch:
 npx skills add longhun12346/electron-agent-debug --skill electron-runtime-debug
 ```
 
@@ -75,6 +75,7 @@ npm run lint
 
 Building creates a document manifest and packaged MIT notice, not a runtime bundle. Unit/package checks do not prove real Agent behavior.
 Runtime and host evaluation use the real fixture and selected official tools; see [CONTRIBUTING](CONTRIBUTING.md).
+Release, installation and catalog status are recorded separately in the [closure checklist](docs/refactor-closure.md); a green package test is not proof that publication or indexing finished.
 
 ## Documentation
 

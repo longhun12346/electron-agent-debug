@@ -58,7 +58,9 @@ process.stdin.on("end", () => {
   const received = request.toString("utf8");
   assert.equal(Buffer.concat(stdout).toString("utf8"), `${JSON.stringify({ id: 1, received })}\n`);
   const records = (await readFile(trace, "utf8")).trim().split("\n").map(JSON.parse);
-  assert.deepEqual(records, [
+  assert.match(records[0].traceSessionId, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u);
+  assert.equal(records[1].traceSessionId, records[0].traceSessionId);
+  assert.deepEqual(records.map(({ traceSessionId, ...record }) => record), [
     { direction: "request", message: { id: 1, value: "中文" } },
     { direction: "response", message: { id: 1, received } },
   ]);

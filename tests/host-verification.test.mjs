@@ -72,6 +72,21 @@ test("traffic response IDs are scoped to the request order, including reused IDs
   assert.equal(callsFromTraffic([response("old"), request])[0].ok, false);
 });
 
+test("interleaved provider streams cannot share response IDs or borrow foreign responses", () => {
+  const request = (traceSessionId, pageId) => ({ traceSessionId, direction: "request",
+    message: { id: 7, method: "tools/call", params: { name: "evaluate_script", arguments: { pageId } } } });
+  const response = (traceSessionId, text) => ({ traceSessionId, direction: "response",
+    message: { id: 7, result: { content: [{ type: "text", text }] } } });
+  const calls = callsFromTraffic([
+    request("provider-a", 1), request("provider-b", 2),
+    response("provider-a", "A"), response("provider-b", "B"),
+  ]);
+  assert.deepEqual(calls.map(call => [call.args.pageId, call.text, call.ok]), [[1, "A", true], [2, "B", true]]);
+  const wrong = callsFromTraffic([request("provider-a", 1), response("provider-b", "foreign")]);
+  assert.equal(wrong[0].ok, false);
+  assert.equal(wrong[0].text, "");
+});
+
 test("application host evidence joins native persistent stdin to its actual Node CLI session", () => {
   const command = "$node=(Get-Command node).Source; Start-Process -FilePath $node -ArgumentList @('inspect','127.0.0.1:9000') -NoNewWindow";
   const rows = [
@@ -86,6 +101,32 @@ test("application host evidence joins native persistent stdin to its actual Node
   rows[2].payload.arguments = JSON.stringify({ session_id: 88, chars: "exec('process.pid')\n" });
   evidence.events = eventsFromCodexRollout(rows);
   assert.throws(() => verifyHealthyHost(evidence), /runtime PID/u);
+});
+
+test("inline Node resolution retains the actual native CLI stdin transcript", () => {
+  const command = "Start-Process -FilePath (Get-Command node).Source -ArgumentList @('inspect','127.0.0.1:9000') -NoNewWindow";
+  const rows = [
+    { payload: { type: "function_call", name: "exec_command", call_id: "start", arguments: JSON.stringify({ cmd: command }) } },
+    { payload: { type: "function_call_output", call_id: "start", output: "Process running with session ID 77\nOutput:\ndebug> " } },
+    { payload: { type: "function_call", name: "write_stdin", call_id: "pid", arguments: JSON.stringify({ session_id: 77, chars: "exec('process.pid')\n" }) } },
+    { payload: { type: "function_call_output", call_id: "pid", output: "Output:\n101\ndebug> " } },
+  ];
+  const evidence = sample();
+  evidence.events = eventsFromCodexRollout(rows);
+  verifyHealthyHost(evidence);
+});
+
+test("mentioning Node cannot attach stdin evidence to an inline non-Node launcher", () => {
+  const command = "Get-Command node | Out-Null; Start-Process -FilePath (Get-Command pnpm).Source -ArgumentList @('inspect','127.0.0.1:9000') -NoNewWindow";
+  const rows = [
+    { payload: { type: "function_call", name: "exec_command", call_id: "start", arguments: JSON.stringify({ cmd: command }) } },
+    { payload: { type: "function_call_output", call_id: "start", output: "Process running with session ID 77\nOutput:\ndebug> " } },
+    { payload: { type: "function_call", name: "write_stdin", call_id: "pid", arguments: JSON.stringify({ session_id: 77, chars: "exec('process.pid')\n" }) } },
+    { payload: { type: "function_call_output", call_id: "pid", output: "Output:\n101\ndebug> " } },
+  ];
+  const evidence = sample();
+  evidence.events = eventsFromCodexRollout(rows);
+  assert.throws(() => verifyHealthyHost(evidence), /official Node/u);
 });
 
 test("manual native-host rubrics cover the runtime and recovery matrix without asserting model success", () => {

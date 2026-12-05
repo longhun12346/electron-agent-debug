@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-> **3.0 架构重构版，尚未发布。** `electron-runtime-debug` 是纯说明编排 Skill：使用官方 Node 调试 CLI 与 Chrome DevTools MCP，不再随包提供调试器或 MCP 服务。
+> **3.0：纯说明编排架构。** `electron-runtime-debug` 使用官方 Node 调试 CLI 与 Chrome DevTools MCP，不随包提供调试器或 MCP 服务。
 
 ![编排架构](assets/architecture-overview.svg)
 
@@ -31,10 +31,10 @@
 
 ## 安装与准备
 
-未发布的 3.0 源码位于 `skill/electron-runtime-debug/`。可经授权复制到项目支持的 Skill 目录；发布后再按通常的安装器安装。覆盖已有安装或改宿主配置前先取得同意。
+Skill 源码位于 `skill/electron-runtime-debug/`。可经授权复制到项目支持的 Skill 目录，或使用通常的安装器。覆盖已有安装或改宿主配置前先取得同意。
 
 ```text
-# 安装已发布的仓库版本，不表示当前工作分支已发布：
+# 从仓库默认分支安装：
 npx skills add longhun12346/electron-agent-debug --skill electron-runtime-debug
 ```
 
@@ -75,6 +75,7 @@ npm run lint
 
 构建只生成说明内容清单与 MIT 许可证，不编译运行服务。单元/包检查不能证明真实 Agent 行为。
 真实案例与宿主验收见 [开发说明](CONTRIBUTING.md)。
+发布、安装及目录收录状态分别记录在 [闭环清单](docs/refactor-closure.md)；包测试通过不代表已经发布或刷新索引。
 
 ## 文档
 
