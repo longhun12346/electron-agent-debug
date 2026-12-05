@@ -44,10 +44,12 @@ export class RendererFixture {
     return result.stdout;
   }
   start(url, extraArgs = []) {
+    // Official lifecycle can spend 60s on stop/response plus separate 10s PID/ready waits.
+    // Keep this distinct from the 30s business-call deadline.
     return this.command("start", ["--browserUrl", url, "--headless=false", "--allowUnrestrictedPaths=false",
-      "--usageStatistics=false", "--performanceCrux=false", ...extraArgs]);
+      "--usageStatistics=false", "--performanceCrux=false", ...extraArgs], 90_000);
   }
-  stop() { return this.command("stop"); }
+  stop() { return this.command("stop", [], 90_000); }
   snapshot(pageId) { return this.command("take_snapshot", [String(pageId)]); }
   evaluate(pageId, fn) {
     const text = this.command("evaluate_script", [fn, "--pageId", String(pageId), "--waitForStableDom=false"]);

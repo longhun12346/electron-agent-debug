@@ -18,6 +18,12 @@ const windowsQuery = `${electron}.BrowserWindow.getAllWindows().map(w=>({
   visible:w.isVisible(),minimized:w.isMinimized()
 }))`;
 
+export function initialWindowReady(windows) {
+  return Array.isArray(windows) && windows.length === 1 && windows[0].visible === true &&
+    windows[0].minimized === false && typeof windows[0].url === "string" &&
+    windows[0].url.startsWith("http://localhost:");
+}
+
 function pageIds(text) {
   return [...text.matchAll(/^(\d+): /gmu)].map(match => Number(match[1]));
 }
@@ -100,7 +106,7 @@ export async function runAdvancedScenario(name, { artifactRoot } = {}) {
   const directory = artifactRoot ? path.join(artifactRoot, name) :
     await mkdtemp(path.join(tmpdir(), "electron-advanced-"));
   await mkdir(directory, { recursive: true });
-  const evidence = { name, runId, observations: {} };
+  const evidence = { name, runId, stage: "app-start", observations: {} };
   let project, app, main, utility, renderer, failure, screenshotDirectory;
   try {
     project = await prepareProject(name);
@@ -108,16 +114,19 @@ export async function runAdvancedScenario(name, { artifactRoot } = {}) {
     main = await new NodeCliFixture(app.mainUrl).ready();
     evidence.mainPid = await main.query("process.pid");
     assert.equal(await main.query("process.ppid"), app.child.pid);
+    const windows = await waitUntil(() => main.query(windowsQuery), initialWindowReady,
+      "initial owned window visible and navigated", 15_000);
+    const window = windows[0];
+    evidence.observations.initialWindow = window;
     renderer = new RendererFixture();
+    evidence.rendererSessionId = renderer.sessionId;
+    evidence.stage = "renderer-start";
     renderer.start(app.rendererUrl);
+    evidence.stage = "scenario";
     let pageId = renderer.page();
     await waitUntil(() => renderer.evaluate(pageId, "() => document.querySelectorAll('li.task').length"),
       count => count === 2, "advanced task board", 10_000);
-    const windows = await main.query(windowsQuery);
-    assert.equal(windows.length, 1);
-    const window = windows[0];
     const w = `${electron}.BrowserWindow.fromId(${window.id})`;
-    evidence.observations.initialWindow = window;
     const title = `advanced-${name}-${runId.slice(0, 8)}-中文`;
     const verifyRegression = () => regress(app, main, renderer, pageId, title, runId, evidence.mainPid);
 
@@ -304,6 +313,10 @@ export async function runAdvancedScenario(name, { artifactRoot } = {}) {
     failure = error;
     evidence.status = "failed";
     evidence.error = error.message;
+    console.error(JSON.stringify({ kind: "advanced-failure", name, stage: evidence.stage,
+      mainPid: evidence.mainPid, initialWindow: evidence.observations.initialWindow,
+      rendererSessionId: evidence.rendererSessionId, lastProviderCall: renderer?.calls.at(-1),
+      appOutputTail: app?.output().slice(-1500) }));
     throw error;
   } finally {
     evidence.mainQueries = main?.queries ?? [];

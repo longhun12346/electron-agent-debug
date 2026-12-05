@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { RendererFixture } from "../examples/vue-vite-app/tool-fixture.mjs";
-import { advancedNames } from "../examples/vue-vite-app/scenarios/advanced.mjs";
+import { advancedNames, initialWindowReady } from "../examples/vue-vite-app/scenarios/advanced.mjs";
 
 async function fakeCli(t, source) {
   const directory = await mkdtemp(path.join(tmpdir(), "electron-tool-driver-test-"));
@@ -60,5 +60,23 @@ test("additional native-host rubrics map to distinct real-tool scenarios, not cl
     assert.ok(item.query.length > 20);
     assert.ok(item.expected.length >= 3);
     assert.equal(Object.hasOwn(item, "status"), false, "a rubric must not claim an unexecuted result");
+  }
+});
+
+test("CLI lifecycle calls have a distinct budget without widening business calls", () => {
+  const fixture = new RendererFixture("unused-in-this-unit-test");
+  const calls = [];
+  fixture.command = (name, args = [], timeout) => calls.push({ name, timeout });
+  fixture.start("http://127.0.0.1:9999");
+  fixture.stop();
+  assert.ok(calls.every(call => call.timeout >= 80_000), "lifecycle budget must cover upstream wait phases");
+});
+
+test("initial renderer tool startup requires an observed ready owned window", () => {
+  const ready = { id: 1, visible: true, minimized: false, url: "http://localhost:5173/#/" };
+  assert.equal(initialWindowReady([ready]), true);
+  for (const windows of [[], [ready, { ...ready, id: 2 }], [{ ...ready, visible: false }],
+    [{ ...ready, minimized: true }], [{ ...ready, url: "" }]]) {
+    assert.equal(initialWindowReady(windows), false);
   }
 });
