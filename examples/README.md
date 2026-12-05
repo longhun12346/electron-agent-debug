@@ -1,12 +1,13 @@
-# 示例
+# 3.0 案例与验证层
 
-| 目录 | 内容 | 运行 |
-| --- | --- | --- |
-| [`vue-vite-app`](vue-vite-app/README.md) | electron-vite、Vue 3、Pinia、Vue Router 的任务板：开发服务器、热更新、主进程重启、构建产物，六类故障，utility process、多窗口、崩溃与退出、检查与交互。所有真实 Electron 验证都在这里，CI 里运行 | `node examples/vue-vite-app/package-smoke.mjs` |
-| [`host-e2e`](host-e2e/README.md) | 让真实的 Agent 宿主（Codex、Claude Code）在上面的应用里完成排错任务，只看真实的 MCP 流量来判定；也有不调用模型的脚本化参考解法，CI 里运行 | `node examples/host-e2e/reference.mjs` |
-| [`external-e2e`](external-e2e/README.md) | 对外部项目 `electron-vite/electron-vite-react` 的双通道验收，opt-in，不属于默认测试 | `npm run test:e2e:external` |
-| [`native-eval`](native-eval/README.md) | 原生模块调试流程的评估：三个故意写错的原生函数、一个最小应用和三条评估（Windows、Linux 验证过，macOS 只在 GitHub 的 arm64 runner 上验证过），不在 CI 里运行 | 见该目录 README |
+| 目录 | 用途 |
+| --- | --- |
+| [vue-vite-app](vue-vite-app/README.md) | 真实开发入口、故障/恢复夹具，脚本通过官方 Node/Chrome CLI 验证实际行为 |
+| [host-e2e](host-e2e/README.md) | 真实 Agent 使用 Skill 与原生终端/MCP；不能用脚本化参考解法代替 |
+| [external-e2e](external-e2e/README.md) | 对调用者已启动的外部项目做工具接入/身份检查，不判业务 PASS |
+| [native-eval](native-eval/README.md) | 原生问题、源码/符号与外部调试器的独立评估材料 |
 
-应用必须由测试脚本启动，并开放主进程 Inspector 和渲染进程 CDP，端口由脚本动态分配。MCP Server 本身不负责启动或停止应用。应用里的故障开关只属于验证，不是 MCP Server 的配置。
+夹具的端口、运行代次和数据是本次创建的，不扫描/替换用户应用。故障开关不是 Skill 的配置。
+没有旧 MCP 客户端、批处理或统一 seq；测试专用 CLI 驱动不随 Skill 发布，也不得作为 Agent 缺少持久终端时的隐藏后门。
 
-每个故障场景都要有：一个可以故意引入的缺陷、缺陷状态下的运行时观察结果、修复态（或无故障态）的运行时观察结果，以及应用未启动或端点不可用时的结构化连接错误。
+包/单元、官方工具真实回归、真实 Agent、外部项目与 native 结果分别报告；历史通过不能继承给新组合。

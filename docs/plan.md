@@ -1,5 +1,7 @@
 # 实施方案与调研结论
 
+> **2.x 历史资料，不是 3.0 当前方案。** 自有 MCP、统一 seq 与“不采用浏览器工具”的判断属于旧阶段；3.0 当前契约见 [requirements.md](requirements.md)、[architecture.md](architecture.md)，实际迁移验收见 [refactor-validation.md](refactor-validation.md)。
+
 > 状态说明：本文第 1-11 节记录 Phase 0-2 的 attach 基线（4 个诊断工具，当前共 10 个）的调研和设计。项目随后转为“能力优先”方向（Skill 只提供指导，提供能力才最重要），已在 Phase 3 增加运行时检查（`electron_evaluate`、`electron_wait_for`、`electron_screenshot`、`electron_dom_snapshot`）和最小交互（`electron_click`、`electron_type`），共 10 个工具（曾实现的 `electron_launch`/`electron_stop`/`electron_restart` 已移除：各项目启动方式不同，启动应用交给 Agent）。当前契约见 [requirements.md](requirements.md) 第 4 节和 [architecture.md](architecture.md)；下文中与此冲突的“不启动应用”“当前未实现”等表述属于基线阶段的历史记录。
 
 ## 1. 最终目标

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "kind": "instruction-only",
+  "name": "electron-runtime-debug",
+  "skillVersion": "3.0.0",
+  "files": {
+    "LICENSE": "680609db3446ce64c4d2f1dfbbb5d276604c4848d4011eaba070ff436c9814d8",
+    "SKILL.md": "96939e228dede30ac135b120222b19c7afdf0603d2d179e1614f9c72bc15d58b",
+    "VERSION.md": "f187c595275ab3da37461c6bf0a504e05e58d1efced69fd136c244d0c4e7e54f",
+    "references/evidence.md": "2eab146eb5fc217e3f1c11b09d41dd58ea15fb400488da36446616574186c0ee",
+    "references/launch.md": "e5ea47a40a5cffa44e9415bc4e01823a21a1a734b7a3d2e42ecfc872e2f6a009",
+    "references/mcp-setup.md": "a37cceef1e89c1f9dce1ad1e56e49e3658fcaee7b5a1b0edd5a5ada6d7b7bdd1",
+    "references/native-startup.md": "6189e5683a54f1d01488fd36c0823d32c7245e3c9d821e9a469ae54d377d291a",
+    "references/native.md": "7a72a78d5cd37a49e570a9feb2206dcccd198e5a69a0a306b3f1459e49682769",
+    "references/node-cli.md": "f4de1b5561127c2f64a0b5a337ceb673ac790f7761aa9e95ab4a52071b8ae9fc",
+    "references/renderer.md": "50291bb1d71a6e8cbd78e729b2633f18a53920bd4a73807e28d68fb889967f1e",
+    "references/troubleshooting.md": "05ed4d2e7f2d31da1b9c1064395861c15dd5a6df743fbd231552c998e6b62bcc"
+  }
+}

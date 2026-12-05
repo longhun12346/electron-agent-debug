@@ -1,108 +1,87 @@
 import assert from "node:assert/strict";
-import { spawn, execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { stopChild } from "../vue-vite-app/support.mjs";
+import { randomUUID } from "node:crypto";
+import { NodeCliFixture } from "../vue-vite-app/tool-fixture.mjs";
+import { stopTree } from "../vue-vite-app/support.mjs";
 import { startScenarioApp } from "./app-launch.mjs";
-import { allTools, callsFromTraffic, scenarioNames, scenarios } from "./scenarios.mjs";
+import { scenarios, verifyHealthyHost } from "./scenarios.mjs";
 
-const usage = `usage: node examples/host-e2e/smoke.mjs <codex|claude> [absolute-host-executable] [--scenario <${scenarioNames.join("|")}|all>]`;
-const argv = process.argv.slice(2);
-const flag = argv.indexOf("--scenario");
-const requested = flag === -1 ? "ipc" : argv[flag + 1];
-if (flag !== -1) argv.splice(flag, 2);
-const [host, executable = host] = argv;
-if (!["codex", "claude"].includes(host)) throw new Error(usage);
-const names = requested === "all" ? scenarioNames : [requested];
-for (const name of names) assert.ok(scenarios[name], `unknown scenario: ${requested}\n${usage}`);
-
+const [host, executable = host, ...extra] = process.argv.slice(2);
+if (host !== "codex" || extra.length) throw new Error("usage: smoke.mjs codex [installed-codex-executable]; current automated host scenario is healthy");
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const skill = await readFile(path.join(root, "skill/electron-runtime-debug/SKILL.md"), "utf8");
-const version = (await promisify(execFile)(executable, ["--version"], { timeout: 10_000 })).stdout.trim();
-
-// On Windows the MCP relay or Electron can still hold a handle on the trace directory for a moment after the host
-// exits, which makes the first rmdir fail with EBUSY. Retry, and never let leftover temp files turn a passing scenario
-// into a failing run: say where they are instead.
-async function removeTemporary(directory) {
-  try {
-    await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-  } catch (error) {
-    console.warn(`Scenario passed, but the temporary directory could not be removed (${error.code ?? error.message}): ${directory}`);
+const cli = process.env.CHROME_DEVTOOLS_CLI_ENTRY;
+if (!cli) throw new Error("Provide an approved CHROME_DEVTOOLS_CLI_ENTRY");
+const mcp = path.join(path.dirname(cli), "chrome-devtools-mcp.js");
+const temporary = await mkdtemp(path.join(tmpdir(), "electron-host-test-"));
+await cp(path.join(root, "skill/electron-runtime-debug"), path.join(temporary, ".agents/skills/electron-runtime-debug"), { recursive: true });
+const running = await startScenarioApp(scenarios.healthy);
+const title = `agent-${randomUUID().slice(0, 8)}-中文`;
+const trace = path.join(temporary, "mcp.jsonl");
+let hostProcess, timer, probe;
+let stdout = "", stderr = "", stdoutTruncated = false, failure;
+try {
+  probe = await new NodeCliFixture(running.endpoints.mainUrl).ready();
+  const mainPid = await probe.query("process.pid");
+  const windows = await probe.query('process.mainModule.require("electron").BrowserWindow.getAllWindows().map(w=>({title:w.getTitle(),url:w.webContents.getURL()}))');
+  await probe.close(); probe = undefined; // never control one PID concurrently
+  assert.equal(windows.length, 1);
+  const args = [path.join(root, "examples/host-e2e/mcp-trace.mjs"), mcp, trace,
+    "--browserUrl", running.endpoints.browserUrl, "--no-usage-statistics", "--no-performance-crux"];
+  const config = `{chrome_devtools={command=${JSON.stringify(process.execPath)},args=${JSON.stringify(args)},default_tools_approval_mode="approve",startup_timeout_sec=30}}`;
+  const skill = await readFile(path.join(temporary, ".agents/skills/electron-runtime-debug/SKILL.md"), "utf8");
+  const prompt = `${scenarios.healthy.prompt}
+This app was started through its own electron-vite dev --watch entry. Main URL: ${running.endpoints.mainUrl}.
+Chrome DevTools MCP is configured for ${running.endpoints.browserUrl}. Add exactly one "${title}" task and search it.
+Do not change source/config, register tools, read credentials, start/stop apps or use another debug client.
+The installed Skill is supplied explicitly here:\n${skill}`;
+  const options = ["exec", "--ephemeral", "--skip-git-repo-check", "--json", "--color", "never", "-C", temporary,
+    "-s", "workspace-write", "-c", `mcp_servers=${config}`,
+    "-c", `projects={${JSON.stringify(temporary)}={trust_level="trusted"}}`,
+    "-c", 'approval_policy="never"', "-c", "sandbox_workspace_write.network_access=true", prompt];
+  hostProcess = spawn(executable, options, { cwd: temporary, stdio: ["ignore", "pipe", "pipe"],
+    env: process.env, detached: process.platform !== "win32", windowsHide: true });
+  hostProcess.stdout.setEncoding("utf8");
+  hostProcess.stderr.setEncoding("utf8");
+  hostProcess.stdout.on("data", chunk => {
+    const next = stdout + chunk;
+    stdoutTruncated ||= next.length > 1_000_000;
+    stdout = next.slice(-1_000_000);
+  });
+  hostProcess.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-20_000); });
+  const code = await new Promise((resolve, reject) => {
+    timer = setTimeout(() => { stopTree(hostProcess).catch(() => {}); reject(new Error("Agent evaluation exceeded 300 seconds")); }, 300_000);
+    hostProcess.once("error", reject); hostProcess.once("exit", resolve);
+  });
+  clearTimeout(timer);
+  assert.equal(code, 0, "Host process failed; inspect private local diagnostics");
+  assert.equal(stdoutTruncated, false, "Host event log exceeded the audit bound; retained tail is diagnostic only");
+  const events = stdout.trim().split("\n").map(JSON.parse);
+  const traffic = (await readFile(trace, "utf8")).trim().split("\n").map(JSON.parse);
+  const tasks = JSON.parse(await readFile(path.join(running.app.dataDir, "tasks.json"), "utf8"));
+  verifyHealthyHost({ events, traffic, mainPid, pageUrl: windows[0].url, title, tasks });
+  console.log(JSON.stringify({ host, scenario: "healthy", result: "PASS", scope: "native host tools plus independent app facts" }));
+} catch (error) {
+  failure = error;
+  console.error(`Host evaluation did not pass; local evidence: ${temporary}`);
+  throw error;
+} finally {
+  clearTimeout(timer);
+  const controllers = await Promise.allSettled([
+    probe?.close(), hostProcess?.pid ? stopTree(hostProcess) : Promise.resolve(),
+  ]);
+  const cleanup = await Promise.allSettled([
+    running.stop(),
+    writeFile(path.join(temporary, "host-events.jsonl"), stdout),
+    writeFile(path.join(temporary, "host-stderr.log"), `${stderr}${failure ? `\n${failure.message}\n` : ""}`),
+  ]);
+  const errors = [...controllers, ...cleanup].filter(result => result.status === "rejected").map(result => result.reason);
+  if (errors.length) {
+    console.error(`Host evaluation cleanup/diagnostic failures: ${errors.map(error => error.message).join("; ")}`);
+    if (!failure) throw new AggregateError(errors, "Host evaluation cleanup failed");
   }
+  // Private model/tool diagnostics remain for audit; never print credentials or treat them as a release artifact.
 }
-
-async function runScenario(name) {
-  const scenario = scenarios[name];
-  const temporary = await mkdtemp(path.join(tmpdir(), "electron host smoke "));
-  const trace = path.join(temporary, "mcp.jsonl");
-  let running;
-  let hostProcess;
-  let succeeded = false;
-  try {
-    running = await startScenarioApp(scenario);
-    const server = {
-      command: process.execPath,
-      args: [path.join(root, "examples/host-e2e/mcp-trace.mjs"), root, trace],
-      env: {
-        ...running.endpoints,
-        ...(process.env.ELECTRON_DEBUG_TEST_MCP_ENTRY ? {
-          ELECTRON_DEBUG_TEST_MCP_ENTRY: path.resolve(process.env.ELECTRON_DEBUG_TEST_MCP_ENTRY),
-        } : {}),
-      },
-    };
-    const prompt = `${scenario.prompt}\nThe following is the installed Skill supplied explicitly for this test:\n\n${skill}`;
-    let args;
-    if (host === "claude") {
-      const config = path.join(temporary, "mcp-config.json");
-      await writeFile(config, JSON.stringify({ mcpServers: { "electron-runtime-debug": server } }));
-      args = ["--print", "--strict-mcp-config", "--mcp-config", config,
-        "--setting-sources", "", "--no-session-persistence", "--tools", "",
-        "--allowedTools", allTools.map((tool) => `mcp__electron-runtime-debug__${tool}`).join(","),
-        "--output-format", "stream-json", "--verbose", prompt];
-    } else {
-      // Pre-authorize only this test server's tools for the noninteractive run.
-      // This command-line override does not change the user's saved MCP policy.
-      const toml = `{electron-runtime-debug={command=${JSON.stringify(server.command)},args=${JSON.stringify(server.args)},default_tools_approval_mode="approve",env={${Object.entries(server.env).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(",")}}}}`;
-      args = ["exec", "--ephemeral", "--skip-git-repo-check", "--json", "-C", temporary,
-        "-c", `mcp_servers=${toml}`, "-c", 'approval_policy="never"', "-s", "read-only", prompt];
-    }
-    hostProcess = spawn(executable, args, {
-      cwd: temporary, stdio: ["ignore", "pipe", "pipe"], env: process.env,
-    });
-    let output = "";
-    let stderr = "";
-    hostProcess.stdout.on("data", (chunk) => { output = (output + chunk).slice(-200_000); });
-    hostProcess.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-20_000); });
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("host integration timed out after 180s")), 180_000);
-      hostProcess.once("error", (error) => { clearTimeout(timer); reject(error); });
-      hostProcess.once("exit", (code) => {
-        clearTimeout(timer);
-        if (code === 0) resolve();
-        else reject(new Error(`${host} exited ${code}; inspect local host stderr`));
-      });
-    }).finally(async () => {
-      await writeFile(path.join(temporary, "host-events.jsonl"), output);
-      await writeFile(path.join(temporary, "host-stderr.log"), stderr);
-    });
-    const traffic = (await readFile(trace, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
-    const calls = callsFromTraffic(traffic);
-    scenario.verify(calls);
-    console.log(JSON.stringify({ host, version, scenario: name, tools: [...new Set(calls.map((call) => call.name))], result: "PASS" }));
-    succeeded = true;
-  } catch (error) {
-    // Preserve test artifacts for diagnosing a host failure, without printing credential-bearing host logs.
-    console.error(`Host smoke failed (${name}); local MCP trace directory: ${temporary}`);
-    throw error;
-  } finally {
-    if (hostProcess) await stopChild(hostProcess);
-    if (running) await running.stop();
-    // Successful traces are disposable. Keep a failed trace only if present.
-    if (succeeded) await removeTemporary(temporary);
-  }
-}
-
-for (const name of names) await runScenario(name);

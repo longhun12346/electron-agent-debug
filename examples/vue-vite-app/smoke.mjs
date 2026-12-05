@@ -1,20 +1,18 @@
-import assert from "node:assert/strict";
+import { scenarioOptions, runRuntimeScenario } from "./scenarios/runtime.mjs";
+import { recoveryNames, runRecoveryScenario } from "./scenarios/recovery.mjs";
 
-// Runs the scenarios of the Vue + Vite example. With no arguments, all of them; otherwise the names given.
-const modules = ["workflow", "faults", "process", "lifecycle", "inspection", "interaction"];
-const scenarios = {};
-for (const name of modules) {
-  const loaded = await import(`./scenarios/${name}.mjs`).catch((error) => {
-    if (error.code === "ERR_MODULE_NOT_FOUND" && error.message.includes(`${name}.mjs`)) return undefined;
-    throw error;
-  });
-  if (loaded) Object.assign(scenarios, loaded.scenarios);
-}
-
-const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(scenarios);
+const names = process.argv.length > 2 ? process.argv.slice(2) : [...Object.keys(scenarioOptions), ...recoveryNames];
 for (const name of names) {
-  assert.ok(scenarios[name], `unknown scenario ${name}; known: ${Object.keys(scenarios).join(", ")}`);
-  console.log(`Running vue-vite scenario: ${name}`);
-  await scenarios[name]();
+  if (!Object.hasOwn(scenarioOptions, name) && !recoveryNames.includes(name)) throw new Error(`Unknown new-runtime scenario: ${name}`);
 }
-console.log(JSON.stringify({ platform: process.platform, vueVite: "PASS", scenarios: names }));
+const results = [];
+for (const name of names) {
+  console.log(`Running official-tool scenario: ${name}`);
+  if (recoveryNames.includes(name)) await runRecoveryScenario(name);
+  else await runRuntimeScenario(name);
+  results.push({ name, status: "passed" });
+}
+console.log(JSON.stringify({
+  scope: "Scripted official-provider/Electron regression; not autonomous Agent validation",
+  passed: results.length, failed: 0, skipped: 0, results,
+}));

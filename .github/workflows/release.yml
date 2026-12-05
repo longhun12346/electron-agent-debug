@@ -28,13 +28,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install locked build dependencies without lifecycle scripts
+      - name: Install repository lock without lifecycle scripts
         run: npm ci --ignore-scripts
-      - name: Verify release identity and committed runtime
+      - name: Verify release identity and instruction manifest
         run: |
-          node --input-type=module -e 'import fs from "node:fs"; const m=JSON.parse(fs.readFileSync("skill/electron-runtime-debug/runtime/manifest.json")); if (process.env.RELEASE_TAG !== `skill-v${m.skillVersion}`) throw new Error("Release tag does not match Skill version");'
+          node --input-type=module -e 'import fs from "node:fs"; const m=JSON.parse(fs.readFileSync("skill/electron-runtime-debug/manifest.json")); if (m.kind !== "instruction-only" || process.env.RELEASE_TAG !== `skill-v${m.skillVersion}`) throw new Error("Release tag/content kind does not match Skill version");'
           npm run check:skill
-      - name: Test source and isolated installed runtime
+      - name: Test instruction package and isolated archive
         run: npm test && npm run lint
       - name: Create reproducible Skill archive
         run: |
