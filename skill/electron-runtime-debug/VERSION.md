@@ -1,5 +1,12 @@
 # 版本记录
 
+## 3.0.1 (2026-12-06)
+
+- 修正 Windows native 调试的输出门禁：核对实际 mcp-windbg 版本、schema 和返回前处理，显式 `include_environment: false`；已核对的发布基线为 v1.7.0，不表示当前宿主已安装或完成 native 现场验收。
+- 移除未实测的正则脱敏示例。不因工具提示、初始化命令、原始日志或内存读取补回全量环境；裁剪不保护命令行和其他输出，缺必要保护时 BLOCKED 对应路线。
+- 不要求安装第三方 MCP，保留已有 cdb CLI 的定点观察与原生源码/符号、恢复后回归路径；启动期首次连接也遵守同一门禁。
+- 仍是 instruction-only；main/utility 官方 Node CLI、renderer Chrome DevTools MCP 与真实操作/证据要求不变，无新增运行时、客户端或依赖。第三方审计结果须如实披露，不以文字修订宣称审计已通过。
+
 ## 3.0.0 (2026-12-05)
 
 - **不兼容架构变更**：本项目改为 instruction-only Electron 编排 Skill。main/utility 使用官方 `node inspect`，renderer 使用独立配置的 Chrome DevTools MCP；Skill 名称仍是 `electron-runtime-debug`。

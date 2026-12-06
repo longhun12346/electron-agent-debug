@@ -12,7 +12,7 @@
 cdb -server npipe:pipe=eadbg -noio -pd -lines -c "bu <模块>!<函数>; g" <electron 可执行文件> <应用参数>
 ```
 
-可执行文件和它的参数写在最后。模块还没加载时 `bu` 会等它加载后生效。第一次 `open_cdb_remote` 可能超时，再试一次。由调试器启动的进程会使用调试堆，应用会变慢。
+可执行文件和它的参数写在最后。模块还没加载时 `bu` 会等它加载后生效。首次 `open_cdb_remote` 也须先满足 [native.md 的输出门禁](native.md#接入前的输出门禁)，显式 `include_environment: false`；旧版本或无法确认返回前处理时不连接真实敏感实例。连接超时后先核对本次会话/服务是否仍在，最多重试一次，不重发业务操作。由调试器启动的进程会使用调试堆，应用会变慢。
 
 ## 用 `--inspect-brk`
 
