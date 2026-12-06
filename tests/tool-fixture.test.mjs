@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { RendererFixture } from "../examples/vue-vite-app/tool-fixture.mjs";
 import { advancedNames, initialWindowReady } from "../examples/vue-vite-app/scenarios/advanced.mjs";
+import { changedInspectorEndpoint } from "../examples/vue-vite-app/scenarios/recovery.mjs";
 
 async function fakeCli(t, source) {
   const directory = await mkdtemp(path.join(tmpdir(), "electron-tool-driver-test-"));
@@ -78,5 +79,14 @@ test("initial renderer tool startup requires an observed ready owned window", ()
   for (const windows of [[], [ready, { ...ready, id: 2 }], [{ ...ready, visible: false }],
     [{ ...ready, minimized: true }], [{ ...ready, url: "" }]]) {
     assert.equal(initialWindowReady(windows), false);
+  }
+});
+
+test("restart discovery never reattaches the old or ambiguous Inspector endpoint", () => {
+  const old = "ws://127.0.0.1:9999/old-runtime", fresh = "ws://127.0.0.1:9999/new-runtime";
+  assert.equal(changedInspectorEndpoint([{ webSocketDebuggerUrl: fresh }], old), fresh);
+  for (const targets of [undefined, [], [{ webSocketDebuggerUrl: old }],
+    [{ webSocketDebuggerUrl: old }, { webSocketDebuggerUrl: fresh }], [{}]]) {
+    assert.equal(changedInspectorEndpoint(targets, old), undefined);
   }
 });

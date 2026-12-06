@@ -232,3 +232,9 @@ Agent 最终报 BLOCKED，未触发添加/搜索，任务数据仍为 2 条，�
 读取固定提供方的启动/停止两侧源码：CLI 生命周期包含独立的 PID/ready 等待，以及可达 60 秒的非工具响应/停止阶段。包装器此前用统一 30 秒预算，且缺少启动前窗口状态记录。修订仅为 lifecycle 调用使用 90 秒有界预算，业务调用仍 30 秒；先等待项目自己生成的窗口可见、未最小化且已导航，再启动 renderer 工具，不强制创建或 show 一个替代窗口。失败时直接输出必要阶段、窗口、session 和应用尾部诊断，避免 CI 私有临时文件不可取得。
 
 具体旧失败的唯一原因仍不能由缺失诊断确定，不将预算修订说成已证明的根因。新增 readiness/lifecycle 检查后本地 **69 项测试通过**，`window-visibility -> js-dialog` 相邻真实回归 **2 passed / 0 failed / 0 skipped**。后续远端结果必须以修订后的 HEAD/run 为准，旧失败保留。
+
+修订提交 `18c782d` 的 run `47535826332` **7/7 jobs 成功**，六项说明包各 69 passed，Windows 官方工具 20 passed / 0 failed / 0 skipped。按授权将 PR #13 合并为 `35c98af`，本地 main 快进同步；没有改写历史。
+
+合并后的 run `47536509379` 又在不同场景失败：六项说明包通过，Windows **11 passed / 1 failed / 0 skipped，后续 8 项未运行**；`main-restart` 在新 PID/revision 的等待处超时，旧页面仍可观察。PR 与 merge commit 的源码树完全一致，但不能用 PR 成功覆盖 main 的失败，3.0 尚未发布。
+
+检查 harness 与 electron-vite 两侧：提供方 watch hook 杀旧进程后立即启动新进程；原测试则在等待中反复附加仍可能是旧的 Inspector。后续本地修订先观察 websocket endpoint 身份变化才附加，附加后仍核对实际新 PID/revision，30 秒门禁不放宽；失败诊断保留 watcher 输出和最后观察。当前 **70 项本地测试及 main-restart 单项通过**，唯一旧根因仍未确定。该后续修复需要新的修复 PR 和新 main CI，不能直接推 main 或以本地通过发布。
