@@ -9,6 +9,12 @@ import { NodeCliFixture, RendererFixture } from "../tool-fixture.mjs";
 const electron = 'process.mainModule.require("electron")';
 export const recoveryNames = ["hmr", "main-restart", "lifecycle", "crash-and-exit"];
 
+export function changedInspectorEndpoint(targets, oldEndpoint) {
+  if (!Array.isArray(targets) || targets.length !== 1) return undefined;
+  const endpoint = targets[0].webSocketDebuggerUrl;
+  return typeof endpoint === "string" && endpoint.startsWith("ws://") && endpoint !== oldEndpoint ? endpoint : undefined;
+}
+
 export async function copyProject() {
   const directory = await mkdtemp(path.join(tmpdir(), "vue-project-"));
   for (const name of ["src", "package.json", "package-lock.json", "electron.vite.config.ts"]) {
@@ -34,7 +40,7 @@ export async function runRecoveryScenario(name) {
   const marker = randomUUID();
   const project = ["hmr", "main-restart"].includes(name) ? await copyProject() : undefined;
   const app = await startApp(project ? { project } : {});
-  let node, renderer;
+  let node, renderer, restartObservation;
   try {
     node = await new NodeCliFixture(app.mainUrl).ready();
     const pid = await node.query("process.pid");
@@ -58,6 +64,10 @@ export async function runRecoveryScenario(name) {
       assert.equal(renderer.evaluate(pageId, "() => globalThis.__hmrMarker"), marker, "HMR unexpectedly reloaded the page");
       assert.equal(await node.query("process.pid"), pid, "renderer HMR restarted main");
     } else if (name === "main-restart") {
+      const before = await discovery(app.mainPort);
+      assert.ok(Array.isArray(before) && before.length === 1 && typeof before[0].webSocketDebuggerUrl === "string",
+        "initial Inspector endpoint metadata is missing or ambiguous");
+      const oldEndpoint = before[0].webSocketDebuggerUrl;
       await node.close(); node = undefined;
       const file = path.join(project, "src/main/index.ts");
       const text = await readFile(file, "utf8");
@@ -65,11 +75,15 @@ export async function runRecoveryScenario(name) {
       node = await waitUntil(async () => {
         let candidate;
         try {
-          if (!(await discovery(app.mainPort))) return undefined;
+          const endpoint = changedInspectorEndpoint(await discovery(app.mainPort), oldEndpoint);
+          restartObservation = { endpointChanged: Boolean(endpoint) };
+          if (!endpoint) return undefined; // Do not repeatedly attach to the runtime being replaced.
           candidate = await new NodeCliFixture(app.mainUrl).ready();
           const actualPid = await candidate.query("process.pid");
-          if (actualPid !== pid && await candidate.query("globalThis.__runtimeRevision ?? null") === marker) return candidate;
-        } catch { /* bounded readiness, not evidence of an application bug */ }
+          const revisionMatches = await candidate.query("globalThis.__runtimeRevision ?? null") === marker;
+          restartObservation = { endpointChanged: true, actualPid, revisionMatches };
+          if (actualPid !== pid && revisionMatches) return candidate;
+        } catch (error) { restartObservation = { ...restartObservation, error: error.message }; }
         if (candidate) await candidate.close();
         return undefined;
       }, Boolean, "fresh main process", 30_000);
@@ -128,7 +142,7 @@ export async function runRecoveryScenario(name) {
     }
     return { name, status: "passed" };
   } catch (error) {
-    const details = {};
+    const details = { restartObservation, appOutputTail: app.output().slice(-2000) };
     if (renderer) {
       try {
         const page = renderer.page();
