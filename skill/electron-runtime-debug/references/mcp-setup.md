@@ -110,12 +110,17 @@ CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS = "1"
 
 文件输出还需要对应 MCP roots；宿主权限不是 Skill 自己能扩大的。telemetry/CrUX/更新检查的关闭以实际版本确认，不能宣称工具完全离线。
 
-## 3.0 迁移
+## 3.x 迁移与回退
 
-- Skill 名称仍是 `electron-runtime-debug`，但不再提供旧 `electron_*` 工具和 `runtime/launch.cjs`。
-- 旧 MCP 注册指向已移除入口，需用户明确移除/停用；本 Skill 不自动改宿主配置或停止旧会话。
-- 旧事件序号、批处理、IPC 包装与服务环境变量不迁移成假兼容层。
-- 原代码级保护不再由本项目实现。需要硬限制时先确认宿主/外部工具是否承担，缺失则 BLOCKED；不默认降低安全要求。
-- 更新 Skill 后先在项目真实入口上验证 Node CLI、renderer 对象与业务回归，不把安装成功当兼容性通过。
+Skill 名称仍是 `electron-runtime-debug`，但新包不再提供旧 `electron_*` 工具和 `runtime/launch.cjs`。迁移不能只替换说明后继续调用原服务：
+
+1. **保存旧安装和配置**。切换前备份完整旧 Skill 目录及其 MCP 注册配置，保留旧副本直到新路径自检通过；不先覆盖旧包或删除旧入口。
+2. **先检查新前提**。确认终端能持续输入、Node 适用，并经授权准备指向实际 Electron 的独立 Chrome DevTools MCP。需要原代码级硬保护时，先确认宿主／外部工具承担；缺失则只阻断受影响路线，不默认降低要求。
+3. **准备好后再切换**。经授权安装新 Skill、停用旧 MCP 注册并加载新配置；不同时调用新旧工具，不自动修改宿主配置或停止旧会话及其他实例。
+4. **执行上面的最小真实自检**。取得 Node CLI 的实际身份结果和当前 renderer 页面，按任务需要核对 utility；只有写入已授权时才做业务回归。安装成功、工具可见或静态检查通过不是兼容性通过。
+
+新前提未满足时先保留旧安装和注册。切换后需要回退时，恢复本次暂停、结束自己的新调试会话，再经授权恢复完整旧 Skill 与配套 MCP 配置，并按宿主方式重新加载。仅恢复旧注册、却让它指向新包，不能恢复已移除的 runtime；工具回退也不自动撤销业务数据变更。
+
+旧事件序号、批处理、IPC 包装与服务环境变量不迁移成假兼容层，不因旧环境变量仍存在就认为保护仍有效。
 
 上游：[Chrome DevTools MCP 1.15.0 配置](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/73a2583e5c78860e73e3ec23f30a75463643a307/docs/configuration.md)、[安全边界](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/73a2583e5c78860e73e3ec23f30a75463643a307/SECURITY.md)、[Codex 配置](https://developers.openai.com/codex/config-reference)、[Claude Code 项目 MCP](https://code.claude.com/docs/en/mcp-quickstart)、[Node debugger](https://nodejs.org/api/debugger.html)。2026-12-06 核对固定版本来源；本 Skill 不复制全部上游用法。

@@ -84,4 +84,4 @@ node scripts/summarize-evidence.mjs --format markdown operation-a.json operation
 - 包／全量单元测试 99 passed、0 failed、0 cancelled、0 skipped；32 份 JavaScript 语法检查、Skill 基础检查和 manifest 检查通过。
 - 新脚本的 CLI 正反向执行使用隔离文件夹／数据；未执行提供方、连接端点、修改宿主配置或运行模型。
 
-当前本地增强尚未发布；同版本源码修改不能冒充正式发布归档的原字节。发布时版本、manifest、归档、真实新配置验收及授权分别处理。
+3.0.2 已在本地准备发布身份与说明；本地检查和既有 main CI 不代表该版本已在 OneTool 或 GitHub 发布。同版本源码修改不能冒充正式发布归档的原字节。版本、manifest、归档、真实新配置验收、平台扫描／发布状态及授权分别核验，不覆盖旧发布快照。
