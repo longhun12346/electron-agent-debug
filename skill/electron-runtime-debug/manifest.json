@@ -5,14 +5,14 @@
   "skillVersion": "3.0.1",
   "files": {
     "LICENSE": "680609db3446ce64c4d2f1dfbbb5d276604c4848d4011eaba070ff436c9814d8",
-    "SKILL.md": "708e279c7aa16f0581fac4faea74ba1b16b49ccc0061205c7458dedeb848d8cc",
+    "SKILL.md": "8b356ba237bec14cebb0e02512048f631e5770da284b6a1403f124a579ad0c45",
     "VERSION.md": "08ffece04fdb85ea6803805f4dfd4a218af60a8438927158364bc1b741ef1830",
-    "references/evidence.md": "2eab146eb5fc217e3f1c11b09d41dd58ea15fb400488da36446616574186c0ee",
+    "references/evidence.md": "d487357165c208c248fdc4efdb2386f1292bffa5efb55024647e5c5c7baa4369",
     "references/launch.md": "e5ea47a40a5cffa44e9415bc4e01823a21a1a734b7a3d2e42ecfc872e2f6a009",
-    "references/mcp-setup.md": "a37cceef1e89c1f9dce1ad1e56e49e3658fcaee7b5a1b0edd5a5ada6d7b7bdd1",
+    "references/mcp-setup.md": "9606e0c99df7beaf35cebfa71aae4d0102238acd25f6a62f2c800cab2ef272c2",
     "references/native-startup.md": "efb0a1ac96514dabfd72286360dee464d823edee5323bba1f171d7968511f58a",
     "references/native.md": "ae28dbfab10f500a027f3a98595af35db4f37c875e63ab2cf962edb16e317c6c",
-    "references/node-cli.md": "d312b6b233e0736fa8e046fa87c4c58be2a0e8d98947bacd81129e4636efc852",
+    "references/node-cli.md": "7188e563729286b4905988a89f7cca7d2a6ed764861f3beb75946736e1023513",
     "references/renderer.md": "1bc0aa943ba9222d08999cffa4f21927aff75f802ba59c7a9f619d6d43ab9659",
     "references/troubleshooting.md": "05ed4d2e7f2d31da1b9c1064395861c15dd5a6df743fbd231552c998e6b62bcc"
   }

@@ -116,6 +116,22 @@ test("inline Node resolution retains the actual native CLI stdin transcript", ()
   verifyHealthyHost(evidence);
 });
 
+test("a query batched with exit and no actual result cannot prove runtime identity", () => {
+  const rows = [
+    { payload: { type: "function_call", name: "exec_command", call_id: "start",
+      arguments: JSON.stringify({ cmd: "node inspect 127.0.0.1:9000" }) } },
+    { payload: { type: "function_call_output", call_id: "start",
+      output: "Process running with session ID 77\nOutput:\ndebug> " } },
+    { payload: { type: "function_call", name: "write_stdin", call_id: "query-and-exit",
+      arguments: JSON.stringify({ session_id: 77, chars: "exec('process.pid')\n.exit\n" }) } },
+    { payload: { type: "function_call_output", call_id: "query-and-exit",
+      output: "Process exited with code 0\nOutput:\nexec('process.pid')\n.exit\n" } },
+  ];
+  const evidence = sample();
+  evidence.events = eventsFromCodexRollout(rows);
+  assert.throws(() => verifyHealthyHost(evidence), /runtime PID/u);
+});
+
 test("mentioning Node cannot attach stdin evidence to an inline non-Node launcher", () => {
   const command = "Get-Command node | Out-Null; Start-Process -FilePath (Get-Command pnpm).Source -ArgumentList @('inspect','127.0.0.1:9000') -NoNewWindow";
   const rows = [

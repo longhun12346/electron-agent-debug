@@ -14,6 +14,8 @@ debug> exec('JSON.stringify({pid:process.pid,electron:process.versions.electron}
 
 保持每个进程的会话身份：角色、实际 PID、endpoint、宿主终端会话。不要让两种调试器同时控制同一 PID。连接后读运行时 PID；它必须与被授权实例吻合，不能只信连接消息。
 
+每次查询单独发送，取得该查询的实际返回值和随后出现的新 `debug>`，再发下一条或 `.exit`。不要将 `exec(...)` 与 `.exit` 一起写入 stdin；回显、旧 prompt 或退出码 0 不证明查询已完成。
+
 ## Electron 状态查询
 
 只读需要的字段，尽量返回短 JSON 字符串，不展开整个对象。普通 main 求值不保证有全局 `require`：

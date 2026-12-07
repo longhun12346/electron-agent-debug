@@ -49,6 +49,8 @@ Prerequisites:
 
 Do not omit browserUrl and accidentally start Chrome. A PID alone does not discover a custom utility inspect port. Read [integration](docs/integration.md) and the Skill's [Node CLI guide](skill/electron-runtime-debug/references/node-cli.md).
 
+Integration includes project-scoped Codex/Claude Code templates, restricted UI and authorized diagnostic tool sets, native self-checks, and optional static preflight/offline evidence reports. These do not install tools, edit configuration or turn declared outcomes into verified runtime results.
+
 ## Compatibility and safety
 
 The initial combination was exercised on Windows with persistent terminal input and local Electron development fixtures. Other hosts, platforms and Electron versions require validation; Google's Chrome support is not an Electron compatibility guarantee.

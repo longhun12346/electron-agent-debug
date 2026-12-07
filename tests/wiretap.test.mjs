@@ -60,7 +60,11 @@ process.stdin.on("end", () => {
   const records = (await readFile(trace, "utf8")).trim().split("\n").map(JSON.parse);
   assert.match(records[0].traceSessionId, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u);
   assert.equal(records[1].traceSessionId, records[0].traceSessionId);
-  assert.deepEqual(records.map(({ traceSessionId, ...record }) => record), [
+  for (const record of records) {
+    assert.match(record.observedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
+    assert.ok(Number.isFinite(Date.parse(record.observedAt)));
+  }
+  assert.deepEqual(records.map(({ traceSessionId, observedAt, ...record }) => record), [
     { direction: "request", message: { id: 1, value: "中文" } },
     { direction: "response", message: { id: 1, received } },
   ]);

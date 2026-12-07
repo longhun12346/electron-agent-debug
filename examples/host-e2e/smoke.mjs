@@ -37,6 +37,7 @@ try {
 This app was started through its own electron-vite dev --watch entry. Main URL: ${running.endpoints.mainUrl}.
 Chrome DevTools MCP is configured for ${running.endpoints.browserUrl}. Add exactly one "${title}" task and search it.
 Do not change source/config, register tools, read credentials, start/stop apps or use another debug client.
+Send each Node CLI query separately. Wait for its actual result and the subsequent debug> in the same persistent terminal before another query or .exit; never batch exec(...) and .exit in one stdin write.
 The installed Skill is supplied explicitly here:\n${skill}`;
   const options = ["exec", "--ephemeral", "--skip-git-repo-check", "--json", "--color", "never", "-C", temporary,
     "-s", "workspace-write", "-c", `mcp_servers=${config}`,

@@ -49,6 +49,8 @@ Claude marketplace 插件现在只注册 Skill，**不自动注册**随包 MCP �
 
 不要省略 browserUrl 后另起 Chrome，也不要把 PID 当成 utility 自定义端口发现器。见 [接入说明](docs/integration.md) 与 [Node CLI 指南](skill/electron-runtime-debug/references/node-cli.md)。
 
+接入说明现在提供 Codex／Claude Code 项目级模板、受限 UI 与授权诊断工具集、最小真实自检，以及可选的静态接入检查／离线证据合并入口。它们不自动安装或改配置，也不把静态检查、声明结果当作真实验收。
+
 ## 平台与安全边界
 
 初始组合在 Windows 持久终端、本地 Electron 开发案例上试验过。其他宿主、平台和 Electron 版本需另验收；Google 对 Chrome 的支持不等于 Electron 保证。

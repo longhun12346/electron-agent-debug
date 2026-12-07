@@ -12,6 +12,57 @@
 
 这是 Agent 的任务记录，不是新的事件缓存服务；不生成跨工具统一 seq，也不将独立编号相减。
 
+## 可合并的操作记录
+
+每次独立操作用一个 `operationId` 分组，保留来源、原始引用和运行代次。操作 ID 是报告标签，**不是自动注入 IPC 的请求 ID**；没有项目自身的关联 ID 时不能据此证明跨进程因果。
+
+下面是结构示例，PID、pageId、终端／call ID 和证据引用都必须替换成实际值。`generation` 来自本次已核对的运行代次；应用没有标记时使用报告中的本地绑定标签并注明，不冒充应用提供的 runId。未知身份时不要填样例值。
+
+```json
+{
+  "schemaVersion": 1,
+  "operationId": "add-task-a",
+  "expected": "真实添加一次，并搜索到唯一 task-a",
+  "targets": [
+    {"id": "main-a", "role": "main", "generation": "run-a", "pid": 101},
+    {"id": "renderer-a", "role": "renderer", "generation": "run-a", "pageId": 1}
+  ],
+  "entries": [
+    {
+      "id": "main-pid", "source": "node-cli",
+      "targetId": "main-a", "generation": "run-a", "sessionId": "terminal-a",
+      "nativeRef": "terminal-a:pid-result", "summary": "实际查询得到 main PID 101"
+    },
+    {
+      "id": "ui-input", "source": "chrome-devtools-mcp",
+      "targetId": "renderer-a", "generation": "run-a", "callId": "call-a",
+      "nativeRef": "call-a", "summary": "真实控件输入 task-a 并点击 Add"
+    },
+    {
+      "id": "stored-task", "source": "storage",
+      "targetId": "main-a", "generation": "run-a",
+      "nativeRef": "saved-data:task-a", "summary": "独立存储中恰好新增一条 task-a"
+    }
+  ],
+  "correlations": [
+    {"from": "ui-input", "to": "stored-task", "basis": "unique-input", "value": "task-a"}
+  ],
+  "reportedOutcome": {"app": "PASS", "skill": "PASS"},
+  "limitations": ["原始引用仍需独立复核"]
+}
+```
+
+- `source` 可为 `node-cli`、`chrome-devtools-mcp`、`app-log`、`storage` 或 `native-debugger`。Node 证据保留实际 sessionId，MCP 证据保留实际 callId；文件／原生日志用其自己的引用。
+- main／utility 目标记录实际 PID；renderer 目标至少有已知 PID 或 pageId。MCP 证据必须有 pageId，原生调试证据必须有 PID；没有页面的原生现场不能捏造 pageId。
+- `nativeRef` 只引用必要且已脱敏的原始位置，不复制完整日志、环境、大对象或图片。输入操作记录前先脱敏；结构检查器不识别任意业务秘密。
+- 可选 `observedAt` 是带时区的 ISO 观察时间，不是目标执行起止时间。旧记录没有时间就省略，不补造。
+- 关联 `basis` 只能声明已有业务 ID（`business-id`）或唯一输入（`unique-input`）；仍需原始证据支持。时间接近、操作 ID 相同或合并成功都不能替代它。
+- 同一文件代表一次操作；多个文件合并时操作 ID 不重复。保持输入／来源原顺序，不制造一个全局执行序列。
+- `reportedOutcome` 分别使用 `PASS`、`FAIL`、`BLOCKED`、`SKIPPED` 或 `NOT_RUN`。跳过不等于未运行或通过，`SKIPPED` 必须在 limitations 说明条件。
+- 接入前缺少身份时可令 `targets`、`entries`、`correlations` 为空，app／skill 声明 `BLOCKED`、`SKIPPED` 或 `NOT_RUN`，把缺少的信息写进 limitations；不能为通过结构校验捏造 PID/page。
+
+仓库可选离线报告只检查这些结构与引用的一致性，不读取 `nativeRef`、执行工具或判定实际 PASS。`reportedOutcome` 始终是报告者的声明；独立审查实际原生记录、业务事实和限制后，才能给出验证结论。安装的 Skill 不依赖仓库辅助脚本。
+
 ## 因果，而不是时间接近
 
 优先已有请求 ID、唯一业务输入、文件/列表变化或返回值。时间戳只辅助排查；不能据此断言 main 和 renderer 是同一次请求。

@@ -8,6 +8,11 @@ import { fixtureEnvironment } from "../vue-vite-app/support.mjs";
 const [entry, trace, ...args] = process.argv.slice(2);
 const traceSessionId = randomUUID();
 if (!entry || !trace) throw new Error("Provide the actual external MCP entry and trace path");
+function record(direction, value) {
+  appendFileSync(trace, `${JSON.stringify({
+    traceSessionId, observedAt: new Date().toISOString(), direction, ...value,
+  })}\n`);
+}
 const child = spawn(process.execPath, [entry, ...args], { stdio: ["pipe", "pipe", "inherit"], windowsHide: true,
   env: fixtureEnvironment({ CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: "1", CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: "1" }) });
 for (const [source, target, direction] of [
@@ -21,13 +26,13 @@ for (const [source, target, direction] of [
     const lines = pending.split("\n"); pending = lines.pop();
     for (const line of lines) {
       if (!line.trim()) continue;
-      try { appendFileSync(trace, `${JSON.stringify({ traceSessionId, direction, message: JSON.parse(line) })}\n`); }
-      catch { appendFileSync(trace, `${JSON.stringify({ traceSessionId, direction, malformed: true })}\n`); }
+      try { record(direction, { message: JSON.parse(line) }); }
+      catch { record(direction, { malformed: true }); }
     }
   });
   source.on("end", () => {
     pending += decoder.end();
-    if (pending.trim()) appendFileSync(trace, `${JSON.stringify({ traceSessionId, direction, malformed: true })}\n`);
+    if (pending.trim()) record(direction, { malformed: true });
   });
 }
 process.stdin.on("end", () => child.stdin.end());
