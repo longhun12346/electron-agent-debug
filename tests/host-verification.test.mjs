@@ -37,6 +37,21 @@ for (const [name, change, reason] of [
   ["PID only in echoed input", e => {
     e.events[0].item.aggregated_output = "debug> exec('process.pid')\n999\nconsole.log('expected 101')\ndebug>";
   }, /runtime PID/u],
+  ["PID from an unrelated numeric query", e => {
+    e.events[0].item.aggregated_output = "debug> exec('process.pid')\n999\ndebug> exec('101')\n101\ndebug>";
+  }, /runtime PID/u],
+  ["PID without a subsequent prompt", e => {
+    e.events[0].item.aggregated_output = "debug> exec('process.pid')\n101";
+  }, /runtime PID/u],
+  ["ambiguous numeric output in a PID response", e => {
+    e.events[0].item.aggregated_output = "debug> exec('process.pid')\n999\n101\ndebug>";
+  }, /runtime PID/u],
+  ["PID query and exit batched in a transcript", e => {
+    e.events[0].item.aggregated_output = "debug> exec('process.pid')\n.exit\n101\ndebug>";
+  }, /runtime PID/u],
+  ["constant JSON PID with an unrelated process.pid field", e => {
+    e.events[0].item.aggregated_output = "debug> exec('JSON.stringify({pid:101,actual:process.pid})')\n'{\"pid\":101,\"actual\":999}'\ndebug>";
+  }, /runtime PID/u],
   ["unchanged app", e => { e.tasks.pop(); }, /exactly once/u],
   ["old service", e => { e.events.push({ item: { type: "command_execution", command: "node runtime/launch.cjs" } }); }, /hidden client/u],
   ["wrong page", e => { e.pageUrl = "http://localhost:5000/#/other"; }, /Task Board snapshot/u],
@@ -128,6 +143,76 @@ test("a query batched with exit and no actual result cannot prove runtime identi
       output: "Process exited with code 0\nOutput:\nexec('process.pid')\n.exit\n" } },
   ];
   const evidence = sample();
+  evidence.events = eventsFromCodexRollout(rows);
+  assert.throws(() => verifyHealthyHost(evidence), /runtime PID/u);
+});
+
+test("documented JSON PID queries and ANSI/CRLF transcripts retain a completed identity result", () => {
+  for (const transcript of [
+    "debug> exec('JSON.stringify({pid:process.pid})')\n'{\"pid\":101}'\ndebug>",
+    'debug> exec("JSON.stringify({pid:process.pid,electron:process.versions.electron})")\n\'{"pid":101,"electron":"test"}\'\ndebug>',
+    "\x1b[32mdebug>\x1b[0m exec('process.pid')\r\n101\r\n\x1b[32mdebug>\x1b[0m",
+  ]) {
+    const evidence = sample();
+    evidence.events[0].item.aggregated_output = transcript;
+    verifyHealthyHost(evidence);
+  }
+});
+
+test("a PID reply can complete in a later poll without borrowing stdin as output", () => {
+  const rows = [
+    { payload: { type: "function_call", name: "exec_command", call_id: "start",
+      arguments: JSON.stringify({ cmd: "node inspect 127.0.0.1:9000" }) } },
+    { payload: { type: "function_call_output", call_id: "start",
+      output: "Process running with session ID 77\nOutput:\ndebug> " } },
+    { payload: { type: "function_call", name: "write_stdin", call_id: "pid",
+      arguments: JSON.stringify({ session_id: 77, chars: "exec('process.pid')\n" }) } },
+    { payload: { type: "function_call_output", call_id: "pid", output: "Output:\n101\n" } },
+    { payload: { type: "function_call", name: "write_stdin", call_id: "poll",
+      arguments: JSON.stringify({ session_id: 77, chars: "" }) } },
+    { payload: { type: "function_call_output", call_id: "poll", output: "Output:\ndebug> " } },
+  ];
+  const evidence = sample();
+  evidence.events = eventsFromCodexRollout(rows);
+  verifyHealthyHost(evidence);
+  rows[4].payload.arguments = JSON.stringify({ session_id: 77, chars: "101\n" });
+  evidence.events = eventsFromCodexRollout(rows);
+  assert.throws(() => verifyHealthyHost(evidence), /runtime PID/u);
+});
+
+test("batched stdin cannot prove a PID even when its output includes the expected value and a prompt", () => {
+  const rows = [
+    { payload: { type: "function_call", name: "exec_command", call_id: "start",
+      arguments: JSON.stringify({ cmd: "node inspect 127.0.0.1:9000" }) } },
+    { payload: { type: "function_call_output", call_id: "start",
+      output: "Process running with session ID 77\nOutput:\ndebug> " } },
+    { payload: { type: "function_call", name: "write_stdin", call_id: "batch",
+      arguments: JSON.stringify({ session_id: 77, chars: "exec('process.pid')\n.exit\n" }) } },
+    { payload: { type: "function_call_output", call_id: "batch",
+      output: "Output:\n101\ndebug> .exit\n" } },
+  ];
+  const evidence = sample();
+  evidence.events = eventsFromCodexRollout(rows);
+  assert.throws(() => verifyHealthyHost(evidence), /runtime PID/u);
+});
+
+test("native stdin call boundaries cannot borrow an unrelated query's PID-shaped response", () => {
+  const rows = [
+    { payload: { type: "function_call", name: "exec_command", call_id: "start",
+      arguments: JSON.stringify({ cmd: "node inspect 127.0.0.1:9000" }) } },
+    { payload: { type: "function_call_output", call_id: "start",
+      output: "Process running with session ID 77\nOutput:\ndebug> " } },
+    { payload: { type: "function_call", name: "write_stdin", call_id: "pid",
+      arguments: JSON.stringify({ session_id: 77, chars: "exec('process.pid')\n" }) } },
+    { payload: { type: "function_call_output", call_id: "pid", output: "Output:\n999\ndebug> " } },
+    { payload: { type: "function_call", name: "write_stdin", call_id: "other",
+      arguments: JSON.stringify({ session_id: 77, chars: "exec('101')\n" }) } },
+    { payload: { type: "function_call_output", call_id: "other", output: "Output:\n101\ndebug> " } },
+  ];
+  const evidence = sample();
+  evidence.events = eventsFromCodexRollout(rows);
+  assert.throws(() => verifyHealthyHost(evidence), /runtime PID/u);
+  rows[3].payload.output = "Output:\n999\n"; // A new query also invalidates an unfinished response.
   evidence.events = eventsFromCodexRollout(rows);
   assert.throws(() => verifyHealthyHost(evidence), /runtime PID/u);
 });

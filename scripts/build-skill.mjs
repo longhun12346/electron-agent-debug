@@ -8,6 +8,13 @@ const skill = path.join(root, "skill/electron-runtime-debug");
 const check = process.argv.length === 3 && process.argv[2] === "--check";
 if (process.argv.length !== 2 && !check) throw new Error("usage: build-skill.mjs [--check]");
 
+// Reject linked containers as well as linked files before reading or writing the package.
+for (const directory of [path.dirname(skill), skill]) {
+  const info = await lstat(directory);
+  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Linked or invalid Skill directory");
+}
+const packageFiles = await filesIn(skill);
+
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const lock = JSON.parse(await readFile(path.join(root, "package-lock.json"), "utf8"));
 const entry = await readFile(path.join(skill, "SKILL.md"), "utf8");
@@ -24,15 +31,15 @@ if (Object.keys(pkg.dependencies ?? {}).length || Object.keys(pkg.devDependencie
 const license = await readFile(path.join(root, "LICENSE"));
 if (check) {
   if (!license.equals(await readFile(path.join(skill, "LICENSE")))) throw new Error("Stale packaged LICENSE");
-} else {
-  await writeFile(path.join(skill, "LICENSE"), license);
 }
+if (!packageFiles.includes("LICENSE")) packageFiles.push("LICENSE");
 
 async function filesIn(directory, prefix = "") {
   const files = [];
   for (const item of (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name, "en"))) {
     const relative = prefix ? `${prefix}/${item.name}` : item.name;
     if (item.isSymbolicLink()) throw new Error(`Linked package entry: ${relative}`);
+    if (relative === "manifest.json" && !item.isFile()) throw new Error("Invalid manifest target");
     if (item.isDirectory()) files.push(...await filesIn(path.join(directory, item.name), relative));
     else if (item.isFile()) {
       if (relative === "manifest.json") continue;
@@ -46,8 +53,9 @@ async function filesIn(directory, prefix = "") {
 }
 
 const hashes = {};
-for (const filename of (await filesIn(skill)).sort()) {
-  const contents = await readFile(path.join(skill, filename));
+for (const filename of packageFiles.sort()) {
+  // Hash the bytes to be written; a first build may not have a packaged LICENSE yet.
+  const contents = filename === "LICENSE" ? license : await readFile(path.join(skill, filename));
   if (filename.endsWith(".md")) {
     const text = contents.toString("utf8");
     const links = [
@@ -78,6 +86,8 @@ const target = path.join(skill, "manifest.json");
 if (check) {
   if (!bytes.equals(await readFile(target))) throw new Error("Stale instruction manifest; run npm run build:skill");
 } else {
+  // All package paths and references have been checked before either output is changed.
+  await writeFile(path.join(skill, "LICENSE"), license);
   await writeFile(target, bytes);
 }
 console.log(JSON.stringify({ kind: manifest.kind, skillVersion: version, packagedFiles: Object.keys(hashes).length }));

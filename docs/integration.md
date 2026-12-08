@@ -17,9 +17,11 @@ Claude 插件通过仓库根的 `.claude-plugin/plugin.json` 声明 `./skill/`�
 - 默认提供受限 UI 工具集；需要求值／reload 时，经授权增补运行时诊断能力。
 - 不覆盖其他 server，不改全局设置，不自动放行整个工具组。
 
-模板使用已安装的 Chrome DevTools MCP 1.15.0 entry。`npx` 会执行、且可能下载第三方代码，不作为无安装授权的接入步骤。Node 范围按该固定版本声明，不使用浮动 latest。
+1.15.0 是模板／CI 的可复现验收基线，不是强制安装版本。已有 MCP 经核对满足任务需要时优先复用，不因版本不同重装或降级。缺工具时读取官方发布信息，选择具体稳定版本，说明影响并获授权后安装和记录；Node 要求以所选版本自己的声明为准，不默认升级 Node。`latest` 可用于查询候选，不放进未经授权会自动更新的长期运行配置；`npx` 会执行且可能下载第三方代码，不作为无安装授权的接入步骤。
 
-先替换绝对路径和实际 renderer 端口，再按宿主方式加载。静态文件存在、宿主初始化或工具列表可见，分别不等于已绑定正确实例、已取得权限或回归通过。
+按该版本的 `package.json` bin 映射确定 MCP entry，核对实际参数、工具 schema 及必要保护；其他版本不能直接照抄 1.15.0 白名单和开关。替换绝对路径和实际 renderer 端口，再按宿主方式加载。静态文件存在、宿主初始化或工具列表可见，分别不等于已绑定正确实例、已取得权限或回归通过。
+
+接入按“包已准备 → 配置已核对 → 当前聊天已加载 → 真实自检已完成”分阶段推进，详见上述 references。截图/测量与真实交互需要不同工具集，不默认放开求值或整组输入工具；指定工具链验收不能用其他截图工具替代后计为通过。
 
 ## 3. 可选只读接入检查
 
@@ -29,11 +31,13 @@ Claude 插件通过仓库根的 `.claude-plugin/plugin.json` 声明 `./skill/`�
 node scripts/check-access.mjs --project-root "<absolute-project-root>" --mcp-entry "<absolute-installed-chrome-devtools-mcp.js>" --main-url "http://127.0.0.1:<actual-main-port>" --browser-url "http://127.0.0.1:<actual-renderer-port>" --profile ui
 ```
 
-检查现有 Node 范围、MCP entry／固定版本元数据、目录和声明端点；拒绝 credentials、远端 host、带 query／fragment 的 endpoint 或 main/renderer 相同地址。这里只接受明确回环 IP，不解析 `localhost`。`--profile diagnostic` 只改变打印的配置预览，不激活能力。
+检查 MCP 版本元数据、bin 声明的 entry、目录和声明端点；拒绝 credentials、远端 host、带 query／fragment 的 endpoint 或 main/renderer 相同地址。这里只接受明确回环 IP，不解析 `localhost`。版本不匹配基线本身不使检查失败。
 
-将预览的 command／args／env 填进对应宿主模板，保留模板中的宿主白名单和审批设置；不要把检查器的整份输出当宿主配置覆盖。
+输出分开记录 `providerBaseline.matches`、`nodeRequirement.checkPerformed` 和 `mcpEntryRole.checkPerformed`。脚本只计算已知基线的 Node 范围表达式；其他／缺失范围标记未检查，需按所选版本另核对，不猜兼容或不兼容。bin 缺失也不声称已确认 entry 角色。
 
-它不联网、不执行提供方、不扫描端口、不安装／启动应用、不写配置。只读取指定 entry 的祖先 package.json 元数据，不认证软件来源。`STATIC_CHECKS_PASS` 和退出码 0 **不证明任何 live 能力**；其他版本不匹配该基线，也不等于被判为不能使用。
+只有版本和 Node 范围匹配基线、且 entry 匹配声明的 MCP bin 时才输出 `rendererConfigPreview`；其他情况只给元数据和待核对提示，不把旧配置套到未知版本上。`--profile diagnostic` 仅选择该基线的预览，不激活能力。使用预览时保留对应宿主的白名单和审批设置，不以整份报告覆盖宿主配置。
+
+它不联网、不执行提供方、不扫描端口、不安装／启动应用、不写配置。只读取指定 entry 的祖先 package.json 元数据，不认证软件来源。`STATIC_CHECKS_PASS` 和退出码 0 **只表示已执行的静态输入检查通过，不证明 Node 要求均已检查、版本兼容或任何 live 能力**；同时读取未检查字段和 warnings，再做实际接入自检。
 
 该脚本仅为仓库开发辅助工具，不随 Skill 安装成为运行依赖；没有脚本也可按 references 完成相同静态核对和真实自检。
 
@@ -43,6 +47,8 @@ node scripts/check-access.mjs --project-root "<absolute-project-root>" --mcp-ent
 2. 官方 Node CLI 同一持久终端读取实际 main PID，取得查询结果再退出。无持续 stdin 不能写交互代理补能力。utility 另按 serviceName/PID 定位，激活须授权，不能盲接默认 9229。
 3. 原生 MCP 选择正确页面，显式当前 pageId 和新 uid；多窗口先消歧，不能拿第一页或旧对象充数。
 4. 只在业务写入已授权时做最小真实回归，分别记录工具、运行身份、实际结果及未运行项。
+
+纯视觉任务可按 [renderer 的展示 fixture 规则](../skill/electron-runtime-debug/references/renderer.md) 覆盖不自然出现的分支，必须记录实际 OS/展示分支、恢复结果及业务未运行项。视觉、交互、工具接入和环境收尾分开给结论；临时配置与开发实例是否保留按所有权和任务约定处理，不以局部清理受限推翻其他有效证据。
 
 ## 5. 权限能力与不能承诺的保护
 
@@ -84,4 +90,4 @@ node scripts/summarize-evidence.mjs --format markdown operation-a.json operation
 - 包／全量单元测试 99 passed、0 failed、0 cancelled、0 skipped；32 份 JavaScript 语法检查、Skill 基础检查和 manifest 检查通过。
 - 新脚本的 CLI 正反向执行使用隔离文件夹／数据；未执行提供方、连接端点、修改宿主配置或运行模型。
 
-3.0.2 已在本地准备发布身份与说明；本地检查和既有 main CI 不代表该版本已在 OneTool 或 GitHub 发布。同版本源码修改不能冒充正式发布归档的原字节。版本、manifest、归档、真实新配置验收、平台扫描／发布状态及授权分别核验，不覆盖旧发布快照。
+3.0.3 的版本选择策略修订在本地准备；本地检查和旧提交的 CI 不代表新版本已发布或完成跨版本真实验收。同版本源码修改不能冒充正式发布归档的原字节。版本、manifest、归档、真实新配置验收、平台扫描／发布状态及授权分别核验，不覆盖旧发布快照。

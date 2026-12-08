@@ -49,6 +49,8 @@ Claude marketplace 插件现在只注册 Skill，**不自动注册**随包 MCP �
 
 不要省略 browserUrl 后另起 Chrome，也不要把 PID 当成 utility 自定义端口发现器。见 [接入说明](docs/integration.md) 与 [Node CLI 指南](skill/electron-runtime-debug/references/node-cli.md)。
 
+1.15.0 是可复现的验收基线，不是永久版本要求。已有安装经核对满足任务需要时复用；需要安装时选择并记录具体稳定版本，取得授权后执行，不仅为匹配基线就升级或降级工具。
+
 接入说明现在提供 Codex／Claude Code 项目级模板、受限 UI 与授权诊断工具集、最小真实自检，以及可选的静态接入检查／离线证据合并入口。它们不自动安装或改配置，也不把静态检查、声明结果当作真实验收。
 
 ## 平台与安全边界

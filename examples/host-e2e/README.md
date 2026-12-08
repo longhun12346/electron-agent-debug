@@ -23,7 +23,7 @@ Node CLI 的证据来自宿主命令流，而不是模型最终文字；还核�
 
 创建聊天和临时配置先取得明确授权；验收后移除本次配置，停止自己的应用/测试工具，不改全局或已有配置。案例沿用自身开发入口；源码生效测试只修改隔离副本，共享依赖链接先 unlink 再清理。
 
-`scenarios.mjs` 的 `eventsFromCodexRollout` / `callsFromCodexRollout` 只读取已有原生工具记录，不运行协议、不调用模型、不复制图片或猜测工具成功。持久 stdin 必须归属真实启动的 Node CLI session，不能把另一终端的 PID 输出算入。
+`scenarios.mjs` 的 `eventsFromCodexRollout` / `callsFromCodexRollout` 只读取已有原生工具记录，不运行协议、不调用模型、不复制图片或猜测工具成功。持久 stdin 必须归属真实启动的 Node CLI session，输入与输出边界分别保留，不能把另一终端或另一条求值的 PID 输出算入。
 
 healthy 可用真实命令记录、实际 MCP 流量和独立任务文件执行 `verifyHealthyHost`。其余诊断/恢复按 [校准 rubric](evals.json) 同时审核原生工具记录、调用两侧与独立应用事实。rubric 文件存在、单元测试通过或模型说 PASS 都不是实际校准通过；未运行的入口仍要明确列出。
 
@@ -36,6 +36,7 @@ healthy 可用真实命令记录、实际 MCP 流量和独立任务文件执行 
 ### 查询结束与超时取证
 
 - 官方 Node CLI 每次单独发送一条查询。等待**同一终端中该查询的实际返回值及随后出现的新 `debug>`**，再发送下一条或 `.exit`；不能把 `exec(...)` 与 `.exit` 放进同一次 stdin 写入。已有 prompt、命令回显或退出码 0 都不是查询结果。
+- 当前自动 PID 检查接受文档中的 `exec('process.pid')` 或 `JSON.stringify({pid:process.pid})`（可带 `electron:process.versions.electron`）；其他表达式不自行执行或猜测含义，应另行复核。结果可通过后续无输入轮询取得，但缺新 prompt、批量 stdin、多个歧义返回值或后续其他查询不能补成通过。完整旧 transcript 按相邻 prompt 中的查询与结果核对。
 - 超时后保留“未取得返回值”；不把旧 PID、状态文件或另一个查询的结果冒充这次查询成功。若另有足够证据，可使用那些证据并明确此次查询的缺口。
 - MCP 超时分别记录宿主错误、当前窗口状态、提供方日志、该请求的取消通知和是否取得响应。取消通知只证明停止等待被请求／接收，不证明底层 Chrome 操作已停止。不要直接增大超时、循环 reload 或把截图超时归为应用故障。
 - wiretap 的 `observedAt` 是本转发进程解析到完整记录时的 UTC 观察时间，不是目标执行起止时间，也不能直接证明跨工具因果。旧日志没有这个字段时不能补造时间；可以交叉核对原生记录及提供方日志。

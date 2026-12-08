@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -139,6 +139,8 @@ test("build rejects executable additions and escaping references rather than sig
   for (const mode of ["executable", "escape"]) {
     const directory = await clone(t);
     const skill = path.join(directory, "skill/electron-runtime-debug");
+    await writeFile(path.join(skill, "LICENSE"), "Original notice must not change on invalid input");
+    const before = await Promise.all(["LICENSE", "manifest.json"].map(file => readFile(path.join(skill, file))));
     if (mode === "executable") await writeFile(path.join(skill, "server.cjs"), "process.stdout.write('unexpected');");
     else {
       await writeFile(path.join(directory, "outside.md"), "# Not part of the Skill");
@@ -147,5 +149,73 @@ test("build rejects executable additions and escaping references rather than sig
     const result = build(directory);
     assert.notEqual(result.status, 0, `${mode} addition was accepted`);
     assert.match(result.stderr, mode === "executable" ? /Unexpected executable/u : /Reference escapes/u);
+    assert.deepEqual(await Promise.all(["LICENSE", "manifest.json"].map(file => readFile(path.join(skill, file)))), before);
   }
+});
+
+for (const name of ["LICENSE", "manifest.json"]) {
+  test(`build rejects linked ${name} before changing any output`, async t => {
+    const directory = await clone(t);
+    const skill = path.join(directory, "skill/electron-runtime-debug");
+    const linked = path.join(skill, name);
+    const outside = path.join(directory, "outside-output.txt");
+    await writeFile(path.join(skill, "LICENSE"), "Original packaged notice");
+    await writeFile(outside, "Outside file must remain unchanged");
+    await unlink(linked);
+    try {
+      await symlink(outside, linked, "file");
+    } catch (error) {
+      if (!["EPERM", "EACCES", "ENOSYS"].includes(error.code)) throw error;
+      t.skip(`File symlink creation unavailable (${error.code}); output preservation was not verified`);
+      return;
+    }
+    try {
+      const before = await Promise.all(["LICENSE", "manifest.json"].map(file => readFile(path.join(skill, file))));
+      const result = build(directory);
+      assert.notEqual(result.status, 0, "Linked output unexpectedly passed");
+      assert.match(result.stderr, /Linked package entry/u);
+      assert.deepEqual(await readFile(outside), Buffer.from("Outside file must remain unchanged"));
+      assert.deepEqual(await Promise.all(["LICENSE", "manifest.json"].map(file => readFile(path.join(skill, file)))), before);
+    } finally {
+      await unlink(linked);
+    }
+  });
+}
+
+for (const container of ["skill", "skill/electron-runtime-debug"]) {
+  test(`build rejects linked ${container} directory before changing outside files`, async t => {
+    const directory = await clone(t);
+    const linked = path.join(directory, container);
+    const outside = path.join(directory, "outside-package");
+    await rename(linked, outside);
+    const actualPackage = container === "skill" ? path.join(outside, "electron-runtime-debug") : outside;
+    await writeFile(path.join(actualPackage, "LICENSE"), "Outside notice must remain unchanged");
+    try {
+      await symlink(outside, linked, process.platform === "win32" ? "junction" : "dir");
+    } catch (error) {
+      if (!["EPERM", "EACCES", "ENOSYS"].includes(error.code)) throw error;
+      t.skip(`Directory link creation unavailable (${error.code}); output preservation was not verified`);
+      return;
+    }
+    try {
+      const before = await Promise.all(["LICENSE", "manifest.json"].map(file => readFile(path.join(actualPackage, file))));
+      const result = build(directory);
+      assert.notEqual(result.status, 0, "Linked package directory unexpectedly passed");
+      assert.match(result.stderr, /Linked or invalid Skill directory/u);
+      assert.deepEqual(await Promise.all(["LICENSE", "manifest.json"].map(file => readFile(path.join(actualPackage, file)))), before);
+    } finally {
+      await unlink(linked);
+    }
+  });
+}
+
+test("build can generate a missing packaged LICENSE without weakening path checks", async t => {
+  const directory = await clone(t);
+  await unlink(path.join(directory, "skill/electron-runtime-debug/LICENSE"));
+  const result = build(directory);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(await readFile(path.join(directory, "skill/electron-runtime-debug/LICENSE")),
+    await readFile(path.join(directory, "LICENSE")));
+  const checked = build(directory, true);
+  assert.equal(checked.status, 0, checked.stderr);
 });

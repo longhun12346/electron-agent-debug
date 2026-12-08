@@ -12,7 +12,7 @@ debug> exec('JSON.stringify({pid:process.pid,electron:process.versions.electron}
 
 替换实际端口，命令加宿主支持的 deadline；连接失败先核对项目启动输出和端口方向。没有持续 stdin 时报告 `BLOCKED`，不要自己实现交互驱动、WebSocket 客户端或临时 Node MCP。
 
-保持每个进程的会话身份：角色、实际 PID、endpoint、宿主终端会话。不要让两种调试器同时控制同一 PID。连接后读运行时 PID；它必须与被授权实例吻合，不能只信连接消息。
+保持每个进程的会话身份：角色、实际 PID、endpoint、宿主终端会话。不要让多个 JS Inspector 客户端或多个 native 调试器争用同一 PID；切换同类工具前结束自己的旧会话。启动期确需 JS/native 协调附加时，按 [native-startup.md](native-startup.md) 的授权、分阶段放行与收尾规则操作，不同时发送两侧控制命令。连接后读运行时 PID；它必须与被授权实例吻合，不能只信连接消息。
 
 每次查询单独发送，取得该查询的实际返回值和随后出现的新 `debug>`，再发下一条或 `.exit`。不要将 `exec(...)` 与 `.exit` 一起写入 stdin；回显、旧 prompt 或退出码 0 不证明查询已完成。
 

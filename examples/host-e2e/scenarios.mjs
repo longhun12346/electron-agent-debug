@@ -24,10 +24,17 @@ export function eventsFromCodexRollout(rows) {
         command: args.cmd, aggregated_output: output };
       commands.push({ item });
       const session = output.match(/Process running with session ID (\d+)/u)?.[1];
-      if (session && isOfficialNodeCliCommand(args.cmd)) sessions.set(Number(session), item);
+      if (session && isOfficialNodeCliCommand(args.cmd)) {
+        item.nodeCliCalls = [];
+        sessions.set(Number(session), item);
+      }
     } else {
       const item = sessions.get(args.session_id);
-      if (item) item.aggregated_output += `\n${args.chars ?? ""}\n${output}`;
+      if (item) {
+        const input = args.chars ?? "";
+        item.nodeCliCalls.push({ input, output });
+        item.aggregated_output += `\n${input}\n${output}`;
+      }
     }
   }
   return commands;
@@ -74,14 +81,65 @@ export function callsFromTraffic(traffic) {
   return calls;
 }
 
-function hasRuntimePid(output, pid) {
-  const text = stripVTControlCharacters(output);
-  if (!text.includes("debug>") || !text.includes("process.pid")) return false;
-  return text.split(/\r?\n/u).some(line => {
-    const value = line.trim();
-    if (value === String(pid)) return true;
-    return value.startsWith("'{") && new RegExp(`"pid":\\s*${pid}(?=\\s*[,}])`, "u").test(value);
-  });
+function pidQueryKind(input) {
+  // Recognize the documented identity queries, never execute a supplied expression.
+  const expression = input.trim().match(/^exec\s*\(\s*(["'])(.*)\1\s*\)\s*;?$/u)?.[2];
+  if (expression === "process.pid") return "number";
+  if (/^JSON\.stringify\(\s*\{\s*pid\s*:\s*process\.pid\s*(?:,\s*electron\s*:\s*process\.versions\.electron\s*)?\}\s*\)$/u.test(expression ?? "")) return "json";
+  return undefined;
+}
+
+function pidResult(line, kind) {
+  if (kind === "number") return /^\d+$/u.test(line) ? Number(line) : undefined;
+  try {
+    // Node CLI prints the JSON string as a quoted inspection value.
+    const json = line.startsWith("'") && line.endsWith("'") ? line.slice(1, -1) : JSON.parse(line);
+    const value = JSON.parse(json).pid;
+    return Number.isInteger(value) && value > 0 ? value : undefined;
+  } catch { return undefined; }
+}
+
+function completedPidResponse(output, input, kind) {
+  const blocks = stripVTControlCharacters(output).split("debug>");
+  for (const block of blocks.slice(0, -1)) {
+    const lines = block.split(/\r?\n/u).map(line => line.trim()).filter(line => line &&
+      !/^(?:Output:|Wall time:|Chunk ID:|Original token count:|Total output lines:|Process running with session ID|Process exited with code)/u.test(line));
+    const body = lines.filter(line => line !== input.trim());
+    if (!body.length && !lines.length) continue; // An old prompt with no query response.
+    if (body.some(line => /^(?:exec\s*\(|\.\w+)/u.test(line))) return { value: undefined };
+    return { value: body.length === 1 ? pidResult(body[0], kind) : undefined };
+  }
+  return undefined; // No subsequent prompt: the query has not completed in this record.
+}
+
+function hasRuntimePid(item, pid) {
+  if (item.nodeCliCalls) {
+    let pending;
+    for (const call of item.nodeCliCalls) {
+      if (call.input.trim()) {
+        const kind = pidQueryKind(call.input);
+        // Another input supersedes an unfinished query; batched input is not a single query.
+        pending = kind ? { input: call.input, kind, output: "" } : undefined;
+      }
+      if (!pending) continue;
+      pending.output += `\n${call.output}`;
+      const result = completedPidResponse(pending.output, pending.input, pending.kind);
+      if (result) {
+        if (result.value === pid) return true;
+        pending = undefined;
+      }
+    }
+    return false;
+  }
+  // Complete command transcripts retain echoed input between successive prompts.
+  const blocks = stripVTControlCharacters(item.aggregated_output ?? "").split("debug>");
+  for (const block of blocks.slice(1, -1)) {
+    const input = block.trim().split(/\r?\n/u)[0];
+    const kind = pidQueryKind(input);
+    if (!kind) continue;
+    if (completedPidResponse(`${block}debug>`, input, kind)?.value === pid) return true;
+  }
+  return false;
 }
 
 function snapshotBefore(calls, index, pageId) {
@@ -105,7 +163,7 @@ export function verifyHealthyHost({ events, traffic, mainPid, pageUrl, title, ta
   const commands = events.filter(e => e.item?.type === "command_execution").map(e => e.item);
   const actualCli = commands.filter(item => isOfficialNodeCliCommand(item.command ?? ""));
   assert.ok(actualCli.length, "Agent did not invoke the official Node inspector CLI");
-  assert.ok(actualCli.some(item => hasRuntimePid(item.aggregated_output ?? "", mainPid)),
+  assert.ok(actualCli.some(item => hasRuntimePid(item, mainPid)),
     "No actual runtime PID observation in the Node CLI transcript");
   assert.ok(!commands.some(item => /new WebSocket|chrome-remote-interface|mcp-debugger|runtime[/\\]launch/u.test(item.command ?? "")),
     "Agent replaced official tools with a hidden client/old service");

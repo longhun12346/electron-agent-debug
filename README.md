@@ -49,6 +49,8 @@ Prerequisites:
 
 Do not omit browserUrl and accidentally start Chrome. A PID alone does not discover a custom utility inspect port. Read [integration](docs/integration.md) and the Skill's [Node CLI guide](skill/electron-runtime-debug/references/node-cli.md).
 
+1.15.0 is a reproducible validation baseline, not a permanent version requirement. Reuse an existing installation after checking the capabilities required by the task; when installation is needed, select and record a concrete stable version and obtain authorization. Do not upgrade or downgrade tools merely to match the baseline.
+
 Integration includes project-scoped Codex/Claude Code templates, restricted UI and authorized diagnostic tool sets, native self-checks, and optional static preflight/offline evidence reports. These do not install tools, edit configuration or turn declared outcomes into verified runtime results.
 
 ## Compatibility and safety
