@@ -2,13 +2,21 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-`electron-runtime-debug` helps coding agents verify changes in the actual Electron app: compare a screenshot with a Figma design after implementation, verify behavior with real input, or diagnose blank windows and IPC failures.
+`electron-runtime-debug` helps coding agents verify and diagnose the actual Electron app: **compare live screenshots with Figma**, verify behavior with real input, or **trace a JavaScript call into C/C++** to diagnose `koffi` or `.node` failures and verify the fix back in the app.
 
 ## Try it on a real change
+
+### UI implemented: compare it with Figma
 
 > The settings page is implemented. Use Electron Runtime Debug to capture the running settings page and compare it with this Figma frame (or the attached PNG export). Match the content size, theme and UI state first. Show both images side by side and flag differences in spacing, type size and wrapping. Report only; don't edit the code yet.
 
 **Just checking the visuals?** Reuse a Chrome DevTools MCP connection that can capture the correct Electron page, and supply a reference image. A Figma PNG export is enough: no Figma MCP or Node Inspector session is required. Report only the regions and states inspected; a visual pass does not verify behavior.
+
+### Wrong `.node` return value: follow the call into native code
+
+> My Electron `.node` add-on returns the wrong value. Reproduce it using the same app action, identify the calling process and JS call site, and match the loaded binary with its source and symbols. With permission, use the existing native debugger to inspect arguments, the stack and the return value. If there's a fix, repeat the original action; if source or symbols are missing, report how far you could trace it.
+
+**No native debugger is bundled.** Source-level diagnosis needs an available debugger such as `cdb`, `gdb`, or `LLDB`, source and symbols that match the binary, and permission to attach. These are not prerequisites for ordinary UI or JS work. See the [native debugging guide](skill/electron-runtime-debug/references/native.md).
 
 > **3.x is instruction-only.** It orchestrates the official Node inspector CLI and Chrome DevTools MCP. It does not ship a debugger or MCP server.
 
@@ -21,7 +29,7 @@
 - Diagnose main, renderer, preload/IPC and utility problems across their real boundaries.
 - Separate paused debugging from run-time regression: resume, perform real UI input, and verify business results.
 - Reject stale logs, wrong processes/pages and tool-success messages as sufficient evidence.
-- Escalate `koffi` / `.node` failures to an external native debugger with matching source and symbols.
+- Connect `koffi` or `.node` call-site evidence, the actual process, and a native breakpoint. Resume and repeat the app action; hitting a breakpoint is not proof of a fix.
 
 The Skill does not implement Node Inspector/CDP/DAP clients, IPC wrappers, browser input, an event buffer or a unified `seq`.
 

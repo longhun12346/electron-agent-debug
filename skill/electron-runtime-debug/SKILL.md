@@ -1,6 +1,6 @@
 ---
 name: electron-runtime-debug
-description: "Verify and debug local Electron apps with Chrome DevTools MCP and the official Node inspector CLI. Use after UI implementation to compare live Electron screenshots with a Figma design or reference image, and for UI regression, blank windows, startup, BrowserWindow, preload or IPC issues. During code review, use proactively when behavior needs runtime confirmation. Escalate native-module failures with matching source and symbols. Not for design-to-code, static-only review, packaged/production apps or general browser automation."
+description: "Verify and debug local Electron apps. Compare live screenshots with Figma after UI implementation, or trace JavaScript calls into C/C++ for wrong koffi/.node return values and reproducible local native crashes. Use Chrome DevTools MCP and the official Node inspector CLI as needed, and an external native debugger with matching source and symbols for source-level diagnosis. Also use for UI regression, blank windows, startup, BrowserWindow, preload or IPC issues, and proactively when code review needs runtime evidence. Not for design-to-code, static-only review, packaged/production apps or general browser automation."
 license: MIT
 metadata:
   compatibility: "Renderer tasks need Chrome DevTools MCP bound to the actual local Electron browserUrl. Node Inspector tasks need node inspect in a persistent-input terminal and the actual Inspector endpoint. No server or protocol client is bundled. Initial runtime workflow validation is Windows-local; other hosts and platforms need their own validation."
@@ -8,7 +8,7 @@ metadata:
 
 # Electron Runtime Debug
 
-这是 **纯编排 Skill**：main / utility 用官方 `node inspect`，renderer 用 Chrome DevTools MCP，应用启动与业务测试用项目自己的入口。没有自有 MCP、协议客户端、自动 IPC 包装或统一事件序号。原生问题按需升级到外部调试器。
+这是 **纯编排 Skill**：main / utility 用官方 `node inspect`，renderer 用 Chrome DevTools MCP；遇到 `koffi`／`.node` 异常时，将 JS 调用证据与外部调试器的原生现场关联，恢复运行后用原操作复验。应用启动与业务测试沿用项目入口；不附带调试器、自有 MCP、协议客户端、自动 IPC 包装或统一事件序号。
 
 ## 必须守住的边界
 
@@ -57,7 +57,7 @@ metadata:
 
 连接、恢复与失败路径见 [troubleshooting.md](references/troubleshooting.md)。
 
-## 原生升级
+## 原生模块：从 JS 调用跟到 C/C++
 
 记录实际目标 PID、JS 调用位置、必要参数与触发操作；找到匹配源码和符号后，经授权接外部调试器。不要同时让 JS 和 native 调试器留下未解释的暂停。放行、部署和重启后重建连接，再做真实回归。
 

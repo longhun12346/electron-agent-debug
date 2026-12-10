@@ -2,13 +2,21 @@
 
 [English](README.md) | **简体中文**
 
-`electron-runtime-debug` 帮编码 Agent 在真实 Electron 应用里验收改动：实现后截图对照 Figma 设计稿，实际点击和输入确认功能，也能排查白屏、窗口和 IPC 问题。
+`electron-runtime-debug` 帮编码 Agent 在真实 Electron 应用里验收改动、排查问题：**截图对照 Figma**，用实际操作验证功能，也能**从 JavaScript 调用跟到 C/C++ 源码**，定位 `koffi`／`.node` 异常后回到应用复验。
 
 ## 可以直接这样用
+
+### 界面做完了：截图对照 Figma
 
 > 设置页已经实现。请用 Electron Runtime Debug 给实际运行的设置页截图，对照这个 Figma Frame（或我附上的导出 PNG）。先对齐窗口内容尺寸、主题和页面状态，再把两张图并排给我，标出间距、字号和换行差异。先只验收，不改代码。
 
 **只做截图对照？** 先复用已连到正确 Electron 页面、能截图的 Chrome DevTools MCP，再提供一张设计参考图。Figma 导出的 PNG 就够，不必安装 Figma MCP，也不必先接 Node Inspector。只对看过的状态和区域下结论，视觉通过不等于交互通过。
+
+### `.node` 返回值异常：从 JS 跟到原生实现
+
+> Electron 的 `.node` 插件返回值不对。请按原操作复现，找到实际调用进程和 JS 调用点，核对加载的二进制、源码和符号。经授权用现有原生调试器检查参数、调用栈和返回值；若有修复，用同一操作复验。缺源码或符号时，说明能定位到哪一层。
+
+**原生路线不内置调试器。** 源码级定位需要可用的外部调试器（如 `cdb`、`gdb` 或 `LLDB`）、匹配二进制的源码与符号，以及附加权限。普通 UI／JS 排查不需要这些条件。见[原生调试指南](skill/electron-runtime-debug/references/native.md)。
 
 > **3.x 为纯说明 Skill。** 使用官方 Node 调试 CLI 与 Chrome DevTools MCP，不随包提供调试器或 MCP 服务。
 
@@ -21,7 +29,7 @@
 - 联合定位 main、renderer、preload/IPC 和 utility，而不是只读一侧猜另一侧。
 - 区分暂停定位与实际验收：恢复运行、真实 UI 输入、核对业务结果。
 - 排除旧日志、错进程/页面以及“工具成功即可 PASS”的伪证据。
-- `koffi` / `.node` 问题按需升级到匹配源码和符号的外部原生调试器。
+- 把 `koffi`／`.node` 的 JS 触发证据、实际进程与原生断点关联起来；恢复运行后用原操作验证结果，不把断点命中当成修复完成。
 
 本项目不实现 Node Inspector/CDP/DAP 客户端、IPC 包装、浏览器输入、事件缓存或统一 `seq`。
 
