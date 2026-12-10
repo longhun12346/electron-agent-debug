@@ -2,13 +2,22 @@
 
 [English](README.md) | **简体中文**
 
-> **3.0：纯说明编排架构。** `electron-runtime-debug` 使用官方 Node 调试 CLI 与 Chrome DevTools MCP，不随包提供调试器或 MCP 服务。
+`electron-runtime-debug` 帮编码 Agent 在真实 Electron 应用里验收改动：实现后截图对照 Figma 设计稿，实际点击和输入确认功能，也能排查白屏、窗口和 IPC 问题。
+
+## 可以直接这样用
+
+> 设置页已经实现。请用 Electron Runtime Debug 给实际运行的设置页截图，对照这个 Figma Frame（或我附上的导出 PNG）。先对齐窗口内容尺寸、主题和页面状态，再把两张图并排给我，标出间距、字号和换行差异。先只验收，不改代码。
+
+**只做截图对照？** 先复用已连到正确 Electron 页面、能截图的 Chrome DevTools MCP，再提供一张设计参考图。Figma 导出的 PNG 就够，不必安装 Figma MCP，也不必先接 Node Inspector。只对看过的状态和区域下结论，视觉通过不等于交互通过。
+
+> **3.x 为纯说明 Skill。** 使用官方 Node 调试 CLI 与 Chrome DevTools MCP，不随包提供调试器或 MCP 服务。
 
 ![编排架构](assets/architecture-overview.svg)
 
 ## 项目价值
 
 - 沿用项目自己的开发入口，确认真正被测的进程与窗口。
+- 从实际 Electron renderer 截图，对照 Figma Frame 的导出图，指出布局、间距、字号和换行等差异；修复后可在相同条件下复验。
 - 联合定位 main、renderer、preload/IPC 和 utility，而不是只读一侧猜另一侧。
 - 区分暂停定位与实际验收：恢复运行、真实 UI 输入、核对业务结果。
 - 排除旧日志、错进程/页面以及“工具成功即可 PASS”的伪证据。
@@ -26,8 +35,7 @@
 | 对象身份、证据、恢复与判定 | 本 Skill 与编码 Agent |
 | 原生栈、断点与符号 | 按需使用现成外部原生调试器 |
 
-适用于“窗口一片白”“改了 preload 帮我确认”“IPC 按钮没反应”“utility 搜索是否正常”等本地开发任务。
-不是通用浏览器自动化、打包/生产应用调试器或线上 dump 分析器。
+不是从 Figma 生成代码的工具，也不是通用浏览器自动化、打包/生产应用调试器或线上 dump 分析器。
 
 ## 安装与准备
 
@@ -40,12 +48,15 @@ npx skills add longhun12346/electron-agent-debug --skill electron-runtime-debug
 
 Claude marketplace 插件现在只注册 Skill，**不自动注册**随包 MCP 或没有明确端点的浏览器服务。
 
-前提：
+**按任务准备，只补缺项：**
 
-1. 可持续发送 stdin 的终端，以及现有合适的 Node。
-2. 应用通过项目自己的开发入口启动，实际本地调试端点明确。
-3. Chrome DevTools MCP 单独配置 `--browserUrl` 指向该 Electron；初始组合使用 1.15.0。
-4. 状态修改、激活调试口、安装工具和改宿主配置有对应授权。
+| 要做什么 | 先确认什么 |
+| --- | --- |
+| renderer 截图或布局对照 | 项目实际 Electron 应用及对应页面；Chrome DevTools MCP 连接该 `browserUrl`，并有选页、快照、截图能力。只在需要量化差异时补测量工具 |
+| renderer 真实交互回归 | 同一 renderer 接入，另核对本任务需要的点击、输入等工具及操作授权 |
+| main / utility 定位 | 可持续输入的交互终端、适用的 `node inspect` 和目标进程的实际 Inspector 端点；不必先配 renderer MCP |
+
+沿用项目的开发入口；安装、改宿主配置、激活调试端点和写入状态都需相应授权。
 
 不要省略 browserUrl 后另起 Chrome，也不要把 PID 当成 utility 自定义端口发现器。见 [接入说明](docs/integration.md) 与 [Node CLI 指南](skill/electron-runtime-debug/references/node-cli.md)。
 
@@ -53,7 +64,7 @@ Claude marketplace 插件现在只注册 Skill，**不自动注册**随包 MCP �
 
 接入先复用与当前 Electron 实例匹配的已加载服务。全局 Skill 缺接入时优先用户级注册，Codex 两种范围共用一份模板；另有 Claude Code 接入和最小真实自检。不自动安装或改配置，也不把静态检查当作真实验收。
 
-第一次用，可以直接说：「用 Electron Runtime Debug 检查当前项目的白屏问题；缺接入就先告诉我需要哪些变更。」Agent 自查现有开发入口、工具和端点，经确认后补齐；需要重载时会给出续接句。无需先找路径或复制配置模板。
+如果缺接入，Agent 自查现有开发入口、工具和端点，经确认后只补本次所需；必须重载时会给出续接句。无需先找路径或复制配置模板。
 
 ## 平台与安全边界
 

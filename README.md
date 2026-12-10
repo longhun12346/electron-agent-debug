@@ -2,13 +2,22 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-> **3.0: instruction-only orchestration.** `electron-runtime-debug` orchestrates the official Node inspector CLI and Chrome DevTools MCP. It does not ship a debugger or MCP server.
+`electron-runtime-debug` helps coding agents verify changes in the actual Electron app: compare a screenshot with a Figma design after implementation, verify behavior with real input, or diagnose blank windows and IPC failures.
+
+## Try it on a real change
+
+> The settings page is implemented. Use Electron Runtime Debug to capture the running settings page and compare it with this Figma frame (or the attached PNG export). Match the content size, theme and UI state first. Show both images side by side and flag differences in spacing, type size and wrapping. Report only; don't edit the code yet.
+
+**Just checking the visuals?** Reuse a Chrome DevTools MCP connection that can capture the correct Electron page, and supply a reference image. A Figma PNG export is enough: no Figma MCP or Node Inspector session is required. Report only the regions and states inspected; a visual pass does not verify behavior.
+
+> **3.x is instruction-only.** It orchestrates the official Node inspector CLI and Chrome DevTools MCP. It does not ship a debugger or MCP server.
 
 ![Orchestration architecture](assets/architecture-overview.svg)
 
 ## What this project adds
 
 - Keep the application's own development entry point and identify the actual process/window under test.
+- Capture the live Electron renderer, compare it with a Figma frame export, and recheck layout, spacing, type and wrapping under the same conditions after a fix.
 - Diagnose main, renderer, preload/IPC and utility problems across their real boundaries.
 - Separate paused debugging from run-time regression: resume, perform real UI input, and verify business results.
 - Reject stale logs, wrong processes/pages and tool-success messages as sufficient evidence.
@@ -26,8 +35,7 @@ The Skill does not implement Node Inspector/CDP/DAP clients, IPC wrappers, brows
 | Identity, evidence, recovery and verdict | This Skill and the coding Agent |
 | Native stacks, breakpoints and symbols | Existing external native debugger, when needed |
 
-Examples: “the window is blank”, “verify this preload change”, “the IPC button does nothing”, “confirm the utility search still works”.
-This is not general browser automation, a packaged/production debugger or post-mortem dump analysis.
+This is not a Figma-to-code tool, general browser automation, a packaged/production debugger or post-mortem dump analysis.
 
 ## Install and prepare
 
@@ -40,12 +48,15 @@ npx skills add longhun12346/electron-agent-debug --skill electron-runtime-debug
 
 The Claude marketplace plugin now registers the Skill only. It does **not** auto-register a bundled MCP or an unconfigured browser server.
 
-Prerequisites:
+**Check only what the task needs:**
 
-1. A terminal that preserves stdin across interactions, and a suitable existing Node runtime.
-2. The application started through its own documented development entry, with its actual local debug endpoints.
-3. Chrome DevTools MCP configured separately with `--browserUrl` pointing to that Electron instance; the initial combination uses 1.15.0.
-4. Authorization for state-changing actions, new debug listeners, tool installation and host configuration.
+| Task | What to check |
+| --- | --- |
+| Renderer screenshots or visual comparison | The actual Electron app and page, and a Chrome DevTools MCP connection to its `browserUrl` with page selection, snapshots and screenshots. Add measurement tools only when needed |
+| Renderer interaction regression | The same renderer connection, plus the required click/input tools and authorization |
+| Main / utility diagnosis | A persistent-input terminal, a suitable `node inspect`, and the target's actual Inspector endpoint; renderer MCP is not a prerequisite |
+
+Use the project's own development entry point. Obtain authorization for state changes, new debug listeners, tool installation and host configuration.
 
 Do not omit browserUrl and accidentally start Chrome. A PID alone does not discover a custom utility inspect port. Read [integration](docs/integration.md) and the Skill's [Node CLI guide](skill/electron-runtime-debug/references/node-cli.md).
 
@@ -53,7 +64,7 @@ Do not omit browserUrl and accidentally start Chrome. A PID alone does not disco
 
 Integration starts by reusing a loaded server that matches the current Electron instance. For a globally installed Skill, prefer user-scoped MCP registration when setup is needed; Codex shares one template across scopes. The guide also covers Claude Code and native self-checks. It does not automatically install tools, edit configuration or turn declared outcomes into verified runtime results.
 
-For your first task, just describe what to verify: “Use Electron Runtime Debug to investigate this project's blank window; show me any required setup changes first.” The agent checks the project's dev entry, tools and endpoint, asks before making changes, and provides a short resume prompt if the host must reload. You do not need to fill out the template yourself.
+If setup is missing, the agent checks the project's dev entry, tools and endpoints, asks before filling only the gaps for this task, and provides a short resume prompt if the host must reload. You do not need to fill out the template yourself.
 
 ## Compatibility and safety
 

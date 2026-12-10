@@ -5,8 +5,8 @@
 先明确预期行为，再记录：
 
 - 项目启动入口、运行代次、进程所有权。
-- main / utility 的实际 PID、endpoint 与终端会话。
-- renderer 当前 pageId、title/URL 与选取依据。
+- 使用 Node Inspector 时记录 main / utility 的实际 PID、endpoint 与终端会话。
+- 使用 renderer 时记录端点及监听进程的归属、当前 pageId、title/URL 与选取依据；未查 Node Inspector 不记为已验证 main。
 - 操作前业务状态、各通道自己的日志/消息边界。
 - 真实操作或视觉观察方式、操作后的相关结果、未覆盖项。
 

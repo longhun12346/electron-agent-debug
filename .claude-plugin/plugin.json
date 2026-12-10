@@ -1,6 +1,6 @@
 {
   "name": "electron-runtime-debug",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "description": "Instruction-only Electron runtime debugging with the official Node inspector CLI and external Chrome DevTools MCP.",
   "author": {
     "name": "longhun12346"

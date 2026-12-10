@@ -43,8 +43,8 @@ node scripts/check-access.mjs --project-root "<absolute-project-root>" --mcp-ent
 ## 4. 必须实际确认的能力
 
 1. 沿项目自己的启动入口取得所有权和端点事实；静态检查不证明 main/renderer 端口角色正确。
-2. 官方 Node CLI 同一持久终端读取实际 main PID，取得查询结果再退出。无持续 stdin 不能写交互代理补能力。utility 另按 serviceName/PID 定位，激活须授权，不能盲接默认 9229。
-3. 原生 MCP 选择正确页面，显式当前 pageId 和新 uid；多窗口先消歧，不能拿第一页或旧对象充数。
+2. 需要 main／utility 时，在同一持久终端用官方 Node CLI 获取实际进程证据。无持续 stdin 不能写交互代理补能力。utility 另按 serviceName/PID 定位，激活须授权，不能盲接默认 9229。
+3. 需要 renderer 时，把服务端点及监听进程与本次实例对应，再用原生 MCP 选择正确页面，显式使用当前 pageId，交互使用新快照的 uid；多窗口先消歧，不能拿第一页或旧对象充数。仅截图且这些证据已确认目标时，不要求 Node Inspector。
 4. 只在业务写入已授权时做最小真实回归，分别记录工具、运行身份、实际结果及未运行项。
 
 纯视觉任务可按 [renderer 的展示 fixture 规则](../skill/electron-runtime-debug/references/renderer.md) 覆盖不自然出现的分支，必须记录实际 OS/展示分支、恢复结果及业务未运行项。视觉、交互、工具接入和环境收尾分开给结论；临时配置与开发实例是否保留按所有权和任务约定处理，不以局部清理受限推翻其他有效证据。
