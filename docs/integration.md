@@ -12,30 +12,29 @@ Claude 插件通过仓库根的 `.claude-plugin/plugin.json` 声明 `./skill/`�
 
 完整且自包含的 [接入模板与最小自检](../skill/electron-runtime-debug/references/mcp-setup.md) 放在安装 Skill 的 references 中：
 
-- Codex：合并项目 `.codex/config.toml` 的指定 MCP 区块。
-- Claude Code：合并项目 `.mcp.json`，由宿主确认项目 MCP。
-- 默认提供受限 UI 工具集；需要求值／reload 时，经授权增补运行时诊断能力。
-- 不覆盖其他 server，不改全局设置，不自动放行整个工具组。
+- 先复用与当前实例匹配的已加载服务。全局 Skill 缺接入时优先用户级注册，项目级 Skill 或需要独立端点/权限时使用项目级；同机可以共用一个 MCP 包。
+- Codex 用户级和项目级共用 17 项模板；Claude Code 用户级用宿主命令，项目级用 `.mcp.json`。修改宿主配置先取得对应授权，不覆盖其他服务或改审批策略。
+- 稳定复用约定的回环端口，并行时一个服务一个端点。每次重新核对端点拥有者和页面，端点没变且服务可复用时不改配置、不重载。
 
 1.15.0 是模板／CI 的可复现验收基线，不是强制安装版本。已有 MCP 经核对满足任务需要时优先复用，不因版本不同重装或降级。缺工具时读取官方发布信息，选择具体稳定版本，说明影响并获授权后安装和记录；Node 要求以所选版本自己的声明为准，不默认升级 Node。`latest` 可用于查询候选，不放进未经授权会自动更新的长期运行配置；`npx` 会执行且可能下载第三方代码，不作为无安装授权的接入步骤。
 
 按该版本的 `package.json` bin 映射确定 MCP entry，核对实际参数、工具 schema 及必要保护；其他版本不能直接照抄 1.15.0 白名单和开关。替换绝对路径和实际 renderer 端口，再按宿主方式加载。静态文件存在、宿主初始化或工具列表可见，分别不等于已绑定正确实例、已取得权限或回归通过。
 
-接入按“包已准备 → 配置已核对 → 当前聊天已加载 → 真实自检已完成”分阶段推进，详见上述 references。截图/测量与真实交互需要不同工具集，不默认放开求值或整组输入工具；指定工具链验收不能用其他截图工具替代后计为通过。
+接入按“包已准备 → 配置已核对 → 当前聊天已加载 → 真实自检已完成”分阶段推进。启动前核对当前聊天工具是否足够，缺必要能力才经授权集中补齐，不在观察和交互任务之间反复切换。工具可用不等于本次业务动作已授权；指定工具链验收不能用其他截图工具替代后计为通过。
 
 ## 3. 可选只读接入检查
 
 从本仓库运行 [check-access.mjs](../scripts/check-access.mjs)，占位符先替换：
 
 ```text
-node scripts/check-access.mjs --project-root "<absolute-project-root>" --mcp-entry "<absolute-installed-chrome-devtools-mcp.js>" --main-url "http://127.0.0.1:<actual-main-port>" --browser-url "http://127.0.0.1:<actual-renderer-port>" --profile ui
+node scripts/check-access.mjs --project-root "<absolute-project-root>" --mcp-entry "<absolute-installed-chrome-devtools-mcp.js>" --main-url "http://127.0.0.1:<actual-main-port>" --browser-url "http://127.0.0.1:<actual-renderer-port>" --profile diagnostic
 ```
 
 检查 MCP 版本元数据、bin 声明的 entry、目录和声明端点；拒绝 credentials、远端 host、带 query／fragment 的 endpoint 或 main/renderer 相同地址。这里只接受明确回环 IP，不解析 `localhost`。版本不匹配基线本身不使检查失败。
 
 输出分开记录 `providerBaseline.matches`、`nodeRequirement.checkPerformed` 和 `mcpEntryRole.checkPerformed`。脚本只计算已知基线的 Node 范围表达式；其他／缺失范围标记未检查，需按所选版本另核对，不猜兼容或不兼容。bin 缺失也不声称已确认 entry 角色。
 
-只有版本和 Node 范围匹配基线、且 entry 匹配声明的 MCP bin 时才输出 `rendererConfigPreview`；其他情况只给元数据和待核对提示，不把旧配置套到未知版本上。`--profile diagnostic` 仅选择该基线的预览，不激活能力。使用预览时保留对应宿主的白名单和审批设置，不以整份报告覆盖宿主配置。
+只有版本和 Node 范围匹配基线、且 entry 匹配声明的 MCP bin 时才输出 `rendererConfigPreview`；其他情况只给元数据和待核对提示，不把旧配置套到未知版本上。预览只含提供方启动参数，不生成白名单或激活能力。`--profile diagnostic` 允许求值，`--profile ui` 预览禁用开关。预览里的 `--workspace` 是项目目录示例，用户级复用不要照抄固定项目目录。白名单和审批设置以接入手册为准，不以整份报告覆盖宿主配置。
 
 它不联网、不执行提供方、不扫描端口、不安装／启动应用、不写配置。只读取指定 entry 的祖先 package.json 元数据，不认证软件来源。`STATIC_CHECKS_PASS` 和退出码 0 **只表示已执行的静态输入检查通过，不证明 Node 要求均已检查、版本兼容或任何 live 能力**；同时读取未检查字段和 warnings，再做实际接入自检。
 

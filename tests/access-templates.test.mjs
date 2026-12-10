@@ -11,12 +11,11 @@ function substituted(text) {
     .replaceAll("<absolute-project-root>", "C:/fixture/project with spaces")
     .replaceAll("<actual-renderer-port>", "9001");
 }
-function checkProvider(server) {
+function checkProvider(server, port = 9001) {
   assert.equal(server.command, "C:/fixture/node with spaces/node.exe");
   assert.equal(server.args[0], "C:/fixture/provider with spaces/chrome-devtools-mcp.js");
-  assert.equal(server.args[server.args.indexOf("--browserUrl") + 1], "http://127.0.0.1:9001");
-  assert.equal(server.args[server.args.indexOf("--workspace") + 1], "C:/fixture/project with spaces");
-  assert.ok(server.args.includes("--no-javascript-evaluation"));
+  assert.equal(server.args[server.args.indexOf("--browserUrl") + 1], `http://127.0.0.1:${port}`);
+  assert.equal(server.args.includes("--no-javascript-evaluation"), false);
   assert.ok(server.args.includes("--no-experimental-devtools"));
   assert.equal(server.env.CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS, "1");
   assert.equal(server.command.includes("npx"), false);
@@ -30,32 +29,42 @@ test("Claude project template is valid JSON with explicit endpoint and no fabric
   assert.deepEqual(Object.keys(config), ["mcpServers"]);
   const server = config.mcpServers.chrome_devtools;
   checkProvider(server);
+  assert.equal(server.args[server.args.indexOf("--workspace") + 1], "C:/fixture/project with spaces");
   assert.equal(server.type, "stdio");
   assert.equal(Object.hasOwn(server, "enabled_tools"), false);
   assert.equal(Object.hasOwn(server, "approval_policy"), false);
 });
 
-test("Codex project template parses as TOML and retains quoted paths and separate approvals", async t => {
+test("Codex has one reusable TOML template for separate local endpoints with exactly the daily development tools", async t => {
   const text = await readFile(setup, "utf8");
-  const template = text.match(/```toml\n([\s\S]*?)\n```/u)?.[1];
-  assert.ok(template);
+  const templates = [...text.matchAll(/```toml\n([\s\S]*?)\n```/gu)];
+  assert.equal(templates.length, 1);
+  const template = templates[0][1];
   const available = spawnSync("python3", ["-c", "import tomllib"], { encoding: "utf8", timeout: 5000 });
   if (available.status !== 0) {
     t.skip("Python 3.11+ tomllib is unavailable; TOML parsing was not verified");
     return;
   }
+  const first = substituted(template);
+  const second = first.replaceAll("mcp_servers.chrome_devtools", "mcp_servers.electron_debug_2").replace(":9001", ":9002");
   const parsed = spawnSync("python3", ["-c", "import sys,json,tomllib; print(json.dumps(tomllib.loads(sys.stdin.read())))"],
-    { input: substituted(template), encoding: "utf8", timeout: 5000 });
+    { input: `${first}\n\n${second}`, encoding: "utf8", timeout: 5000 });
   assert.equal(parsed.status, 0, parsed.stderr);
   const config = JSON.parse(parsed.stdout);
   assert.deepEqual(Object.keys(config), ["mcp_servers"]);
-  const server = config.mcp_servers.chrome_devtools;
-  checkProvider(server);
-  assert.equal(server.default_tools_approval_mode, "prompt");
-  assert.equal(server.tool_timeout_sec, 60);
-  assert.ok(server.enabled_tools.includes("fill_form"));
-  assert.equal(server.enabled_tools.includes("evaluate_script"), false);
-  assert.equal(server.enabled_tools.includes("navigate_page"), false);
+  assert.deepEqual(Object.keys(config.mcp_servers), ["chrome_devtools", "electron_debug_2"]);
+  const expected = ["list_pages", "select_page", "take_snapshot", "take_screenshot",
+    "list_console_messages", "get_console_message", "click", "fill", "type_text", "press_key",
+    "wait_for", "handle_dialog", "evaluate_script", "get_css_styles", "list_network_requests",
+    "navigate_page", "hover"];
+  for (const [name, port] of [["chrome_devtools", 9001], ["electron_debug_2", 9002]]) {
+    const server = config.mcp_servers[name];
+    checkProvider(server, port);
+    assert.equal(server.args.includes("--workspace"), false);
+    assert.equal(server.default_tools_approval_mode, "prompt");
+    assert.equal(server.tool_timeout_sec, 60);
+    assert.deepEqual([...server.enabled_tools].sort(), expected.sort());
+  }
 });
 
 test("installed evidence example is accepted as declarations, not verified runtime proof", async () => {

@@ -51,7 +51,9 @@ Do not omit browserUrl and accidentally start Chrome. A PID alone does not disco
 
 1.15.0 is a reproducible validation baseline, not a permanent version requirement. Reuse an existing installation after checking the capabilities required by the task; when installation is needed, select and record a concrete stable version and obtain authorization. Do not upgrade or downgrade tools merely to match the baseline.
 
-Integration includes project-scoped Codex/Claude Code templates, restricted UI and authorized diagnostic tool sets, native self-checks, and optional static preflight/offline evidence reports. These do not install tools, edit configuration or turn declared outcomes into verified runtime results.
+Integration starts by reusing a loaded server that matches the current Electron instance. For a globally installed Skill, prefer user-scoped MCP registration when setup is needed; Codex shares one template across scopes. The guide also covers Claude Code and native self-checks. It does not automatically install tools, edit configuration or turn declared outcomes into verified runtime results.
+
+For your first task, just describe what to verify: “Use Electron Runtime Debug to investigate this project's blank window; show me any required setup changes first.” The agent checks the project's dev entry, tools and endpoint, asks before making changes, and provides a short resume prompt if the host must reload. You do not need to fill out the template yourself.
 
 ## Compatibility and safety
 

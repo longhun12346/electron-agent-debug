@@ -2,18 +2,18 @@
   "schemaVersion": 2,
   "kind": "instruction-only",
   "name": "electron-runtime-debug",
-  "skillVersion": "3.0.3",
+  "skillVersion": "3.0.4",
   "files": {
     "LICENSE": "680609db3446ce64c4d2f1dfbbb5d276604c4848d4011eaba070ff436c9814d8",
-    "SKILL.md": "457c1e09963b9e8bfff99aef2f7d7be793414da78833b479307b7a9b6f67488b",
-    "VERSION.md": "fb3a42f1a8be4de132eff325937d29888117eca02222f2f292ff7770a5b33c48",
-    "references/evidence.md": "36d92074be94afbe7152503c977a42824dd8824e69cdbecdc26110ec7c4ff7dc",
+    "SKILL.md": "10e64d132bd0faf4538ec1e74f713fc9c9731263854e613fd42b88e10b0c63a7",
+    "VERSION.md": "64a1092356de5b47bc6415d3a88ed3f7d322b10be80736b7bfee15724454f10a",
+    "references/evidence.md": "83a4e654a609cf1cff8d7aefca7ad6d4e631d67009f2aad5c6c1749c69520e2c",
     "references/launch.md": "e5ea47a40a5cffa44e9415bc4e01823a21a1a734b7a3d2e42ecfc872e2f6a009",
-    "references/mcp-setup.md": "8723b341c549138042de5db9b676e43644950fb9bf7fc8be3a451dd1c1547b9c",
+    "references/mcp-setup.md": "e10f41256c51e4ab80589e3585f19e1c357567b9ee49afdd98863d02c56f9ade",
     "references/native-startup.md": "3844dfec161d339073921cd633aa8d15a166d55016a6ca40b26f6b3582e1fce7",
     "references/native.md": "e161c4b1c78f83b19c12e86046022d2a07e3121cef56b7a58a886845ce4dea32",
     "references/node-cli.md": "6d546e6e817b5b583a82f0d8834693dfdee97b6e6e547ee898ff2769decaa1d2",
-    "references/renderer.md": "29e0006ef8a5abe95ea0f3519b3380e5d09dedf432da35d5c5a5ed2f5a76a00f",
+    "references/renderer.md": "a76a4c41bf81dd7359951e502d42e97673260a21bce7d89ea87f789cafdfc7c7",
     "references/troubleshooting.md": "efa48ddfbae9491ad1ddcb352ff9f2e4fc96d06473389500f8c7572b77bf77e0"
   }
 }

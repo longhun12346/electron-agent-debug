@@ -1,6 +1,6 @@
 {
   "name": "electron-agent-debug",
-  "version": "3.0.3",
+  "version": "3.0.4",
   "description": "Instruction-only Electron debugging skill: official Node inspector CLI and Chrome DevTools MCP orchestration.",
   "license": "MIT",
   "private": true,
