@@ -18,6 +18,6 @@
     "@vitejs/plugin-vue": "^6.0.11",
     "electron": "^45.3.2",
     "electron-vite": "^6.0.0",
-    "vite": "^8.4.0"
+    "vite": "^8.4.2"
   }
 }
