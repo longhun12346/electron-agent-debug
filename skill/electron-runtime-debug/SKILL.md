@@ -1,6 +1,6 @@
 ---
 name: electron-runtime-debug
-description: "Verify and debug local Electron apps. Compare live screenshots with Figma after UI implementation, or trace JavaScript calls into C/C++ for wrong koffi/.node return values and reproducible local native crashes. Use Chrome DevTools MCP and the official Node inspector CLI as needed, and an external native debugger with matching source and symbols for source-level diagnosis. Also use for UI regression, blank windows, startup, BrowserWindow, preload or IPC issues, and proactively when code review needs runtime evidence. Not for design-to-code, static-only review, packaged/production apps or general browser automation."
+description: "Verify and debug local Electron apps. For follow-ups like 'confirm the fix works', '确认生效', or '再验证一下', use the prior change to recognize when real Electron behavior needs verification (UI, window lifecycle, preload/IPC, utility). Compare live screenshots with Figma, diagnose blank windows and startup failures, or trace JavaScript into C/C++ for koffi/.node errors and reproducible native crashes. Uses Chrome DevTools MCP, the official Node inspector CLI, or an external native debugger as needed. Also use in code review when runtime evidence matters. Not for design-to-code, static-only review, packaged/production apps or general browser automation."
 license: MIT
 metadata:
   compatibility: "Renderer tasks need Chrome DevTools MCP bound to the actual local Electron browserUrl. Node Inspector tasks need node inspect in a persistent-input terminal and the actual Inspector endpoint. No server or protocol client is bundled. Initial runtime workflow validation is Windows-local; other hosts and platforms need their own validation."
@@ -19,11 +19,12 @@ metadata:
 - **不是安全沙箱**：Skill 不强制端点回环、禁用求值、限制目标执行时间或输出大小；必须由宿主权限和外部工具承担需要的硬保护。请求超时不证明表达式已停止。缺少必须的保护时 `BLOCKED`，不能拿指引冒充代码级保证。
 - **定位不等于验收**：暂停帧中的正确值、attach 成功、无 console error 或“点击成功”均不是 `PASS`。恢复运行后，用实际操作和业务结果验证。
 
-## 实现后与评审中何时主动使用
+## 实现后、复验与评审中何时主动使用
 
+- 收到「确认修改生效」「再验证一下」等追问，先从前文还原刚改的目标和成功标准。如果要确认的是 Electron 里的可见结果、真实交互、窗口生命周期或跨进程行为，主动进入本 Skill 的运行时验收流程，不等用户再点名调试。比如修复了「从欢迎弹窗登录成功后只显示一次提示」，单测能验证触发条件，不能证明真实登录后提示确实可见。用户只要求单测／静态检查，或目标不需要运行时证据时，不扩大范围。
 - Electron UI 实现完成，且任务提供了用于本次改动的设计参考或要求视觉验收时，交付前主动核对真实渲染，不以构建通过或静态样式检查代替。需要对照设计稿时按 [renderer.md](references/renderer.md) 取证。只在已有授权范围内观察；必要工具或参考图不可用时说明缺口，不把每次 UI 改动都变成截图任务，也不拿本 Skill 从设计稿生成代码。
 - 代码评审或问题核查发现 UI 状态、窗口生命周期、preload/IPC 或 utility 行为需要运行时确认时，主动使用本 Skill 评估并获取必要证据，不等用户再次点名“附加调试”。先读源码、契约与相关测试；静态证据已足以确认的问题不强求运行时复现，用户明确限定静态评审时不扩大范围。
-- 需要运行时证据时，先核对当前工具、既有实例、实际端点与授权。条件满足且观察属于已授权范围就附加；复用同一实例前重新确认当前身份，不把历史 PID/page 当现状。安装、改配置、开端口、启动/重启，以及登录、卸载、持久状态或展示 fixture 修改仍按各自授权边界处理，评审请求本身不是这些操作的许可。
+- 需要运行时证据时，先核对当前工具、既有实例、实际端点与授权。条件满足且观察属于已授权范围就附加；复用同一实例前重新确认当前身份，不把历史 PID/page 当现状。安装、改配置、开端口、启动/重启，以及登录、卸载、持久状态或展示 fixture 修改仍按各自授权边界处理，验收请求本身不是这些操作的许可。缺隔离测试数据、授权或其他前提时，分开报已验证的代码／测试与未验收的实机行为，说明完成实机验收最少还缺什么；不为复测重置真实用户状态。
 - 构建或测试因依赖缺失失败，只证明该验证入口不可用；另查运行中实例是否可附加，不因此直接停在 mock，也不把恢复依赖当成附加既有实例的必要前提。没有可行且获准的运行时路线时继续可做的静态评审，列明受影响观察与缺口，不把整项评审标为阻塞。
 - 分开报告静态已确认问题、单测/mock 结果、运行时已复现问题与待验证假设。mock 中可构造的错误不等于实际应用已发生；源码已充分证明的缺陷也不因未运行应用而撤销。各范围的证据要求见 [evidence.md](references/evidence.md)。
 
