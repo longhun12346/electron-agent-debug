@@ -1,6 +1,6 @@
 {
   "name": "electron-agent-debug",
-  "version": "3.0.6",
+  "version": "3.0.7",
   "description": "Instruction-only Electron debugging skill: official Node inspector CLI and Chrome DevTools MCP orchestration.",
   "license": "MIT",
   "private": true,
@@ -23,6 +23,7 @@
     "test": "npm run check:skill && node scripts/run-tests.mjs",
     "test:e2e": "node examples/vue-vite-app/smoke.mjs",
     "test:e2e:host": "node examples/host-e2e/smoke.mjs",
+    "test:e2e:host:dsh": "node examples/host-e2e/dsh-smoke.mjs",
     "test:e2e:external": "node examples/external-e2e/electron-vite-react-smoke.mjs",
     "lint": "node scripts/check-syntax.mjs"
   }

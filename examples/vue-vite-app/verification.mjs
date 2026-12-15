@@ -38,11 +38,27 @@ function newConsoleText(evidence, after) {
   return final.text.split("\n").filter(line => !old.has(line)).join("\n");
 }
 
+function listedPages(text) {
+  assert.ok(typeof text === "string" && text.includes("## Pages"), "windows scenario has no list_pages observation");
+  return text.split(/\r?\n/u).flatMap(line => {
+    const match = line.match(/^(\d+): (.+?) \(([^)]+)\)(?: \[selected\])?$/u);
+    return match ? [{ id: Number(match[1]), title: match[2], url: match[3] }] : [];
+  });
+}
+
 export function verifyIdentity(evidence) {
-  assert.equal(evidence.main.pid, evidence.expected.mainPid, "wrong main PID");
+  assert.ok(Number.isInteger(evidence.main.pid) && evidence.main.pid > 0, "main PID must be a positive integer");
+  assert.ok(Number.isInteger(evidence.expected.launchPid) && evidence.expected.launchPid > 0,
+    "expected launchPid must be a positive integer");
+  assert.ok(Number.isInteger(evidence.main.parentPid) && evidence.main.parentPid > 0,
+    "main parentPid must be a positive integer");
   assert.equal(evidence.main.parentPid, evidence.expected.launchPid, "main does not belong to this launch");
+  assert.notEqual(evidence.main.pid, evidence.expected.launchPid, "main PID must differ from the launch PID");
+  assert.notEqual(evidence.main.parentPid, evidence.main.pid, "main PID must differ from its parent PID");
   assert.ok(evidence.main.queries.some(query => query.expression === "process.pid" && query.value === evidence.main.pid),
     "no actual Node CLI runtime PID query");
+  assert.ok(evidence.main.queries.some(query => query.expression === "process.ppid" && query.value === evidence.main.parentPid),
+    "no actual Node CLI parent PID query");
   assert.ok(evidence.main.queries.some(query => query.expression.includes("BrowserWindow.getAllWindows") &&
     JSON.stringify(query.value) === JSON.stringify(evidence.main.windows)), "no recorded main window observation");
   assert.equal(evidence.runId, evidence.expected.runId, "old runtime generation");
@@ -126,7 +142,31 @@ export function verifyScenario(name, evidence) {
     assert.equal(evidence.ui.lastSync, "never");
   } else if (name === "windows") {
     assert.equal(evidence.main.windows.length, 2);
+    assert.equal(evidence.main.windows.filter(window => window.title === "Task Board").length, 1,
+      "windows scenario did not keep one Task Board window");
+    const settingsUrl = new URL(evidence.page.url);
+    settingsUrl.hash = "#/settings";
+    assert.ok(evidence.main.windows.some(window => window.title === "Settings - Task Board" &&
+      window.url === settingsUrl.href), "windows scenario did not keep the Settings window");
+    assert.ok(Array.isArray(evidence.main.devtools) && evidence.main.devtools.some(window =>
+      window.title === "Task Board" && window.url === evidence.page.url && window.devToolsOpened === true),
+    "windows scenario did not observe detached DevTools on the Task Board window");
+    assert.ok(evidence.main.queries.some(query => query.expression.includes("isDevToolsOpened") &&
+      JSON.stringify(query.value) === JSON.stringify(evidence.main.devtools)),
+    "no recorded main DevTools observation");
     assert.ok(evidence.ui.heading === "Tasks", "wrong window content");
+    assert.ok(evidence.rendererOutput.includes("[hmr] hot update"), "windows scenario did not observe console noise after reload");
+    const pages = listedPages(evidence.rendererPages);
+    assert.equal(pages.length, 2, "default provider page listing must contain only the two business pages");
+    const taskPage = pages.find(page => page.id === evidence.page.id);
+    assert.ok(taskPage?.title === "Task Board" && taskPage.url === evidence.page.url,
+      "the operated renderer page is not the listed Task Board page");
+    assert.equal(pages.filter(page => page.title === "Task Board").length, 1,
+      "windows scenario has an ambiguous Task Board page listing");
+    assert.ok(pages.some(page => page.title === "Settings - Task Board" && page.url === settingsUrl.href),
+      "windows scenario page listing did not include the Settings page");
+    assert.ok(!evidence.rendererPages.includes("devtools://"),
+      "default provider listing exposed a DevTools target as a page");
   } else if (name === "damaged-data") {
     assert.match(evidence.mainOutput, /could not read the tasks|tasks:list/u);
     assert.match(evidence.rendererOutput, /load tasks failed/u);

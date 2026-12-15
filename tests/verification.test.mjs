@@ -12,9 +12,9 @@ function valid() {
     text: `\`\`\`json\n${JSON.stringify(ui)}\n\`\`\`` };
   const windows = [{ title: "Task Board", url: "http://localhost:5000/#/" }];
   return {
-    runId: "current-run", expected: { runId: "current-run", mainPid: 101, launchPid: 201, title: "requested-task" },
+    runId: "current-run", expected: { runId: "current-run", launchPid: 201, title: "requested-task" },
     main: { pid: 101, parentPid: 201, windows,
-      queries: [{ expression: "process.pid", value: 101 },
+      queries: [{ expression: "process.pid", value: 101 }, { expression: "process.ppid", value: 201 },
         { expression: "electron.BrowserWindow.getAllWindows()", value: structuredClone(windows) }] },
     page: { id: 1, title: "Task Board", url: "http://localhost:5000/#/" }, paused: false,
     calls: [snapshot, { name: "fill", args: { pageId: 1, uid: "1_1", value: "requested-task" }, ok: true },
@@ -33,7 +33,7 @@ test("startup window metadata cannot replace a fresh recorded renderer/main matc
   const e = valid();
   const ready = structuredClone(e.main.windows);
   e.main.windows = [{ title: "Electron", url: "" }];
-  e.main.queries[1].value = structuredClone(e.main.windows);
+  e.main.queries[2].value = structuredClone(e.main.windows);
   assert.throws(() => verifyScenario("healthy", e), /actual main window/u);
   e.main.windows = ready;
   e.main.queries.push({ expression: "electron.BrowserWindow.getAllWindows()", value: structuredClone(ready) });
@@ -41,8 +41,16 @@ test("startup window metadata cannot replace a fresh recorded renderer/main matc
 });
 
 for (const [name, change, reason] of [
-  ["wrong main", e => { e.main.pid = 999; }, /wrong main PID/u],
+  ["wrong main", e => { e.main.pid = 999; }, /runtime PID/u],
+  ["missing launch PID", e => { delete e.expected.launchPid; }, /launchPid/u],
+  ["zero launch PID", e => { e.expected.launchPid = 0; }, /launchPid/u],
+  ["non-integer launch PID", e => { e.expected.launchPid = "201"; }, /launchPid/u],
+  ["missing parent PID", e => { delete e.main.parentPid; }, /parentPid/u],
+  ["zero parent PID", e => { e.main.parentPid = 0; }, /parentPid/u],
+  ["missing launch and parent PID", e => { delete e.expected.launchPid; delete e.main.parentPid; }, /launchPid/u],
+  ["main PID equal to launcher", e => { e.main.pid = e.expected.launchPid; }, /must differ/u],
   ["other launch", e => { e.main.parentPid = 999; }, /this launch/u],
+  ["unrecorded parent PID", e => { e.main.queries[1] = { expression: "process.pid", value: 101 }; }, /parent PID/u],
   ["unqueried identity", e => { e.main.queries = []; }, /runtime PID/u],
   ["old run", e => { e.runId = "old-run"; }, /old runtime/u],
   ["wrong window", e => { e.page.title = "Settings"; }, /wrong renderer/u],
@@ -176,3 +184,56 @@ test("silent send needs recorded listener observations, not copied numeric field
     { expression: 'electron.ipcMain.listenerCount("sync-start")', value: 1 });
   verifyScenario("silent-send", e);
 });
+
+function windowsEvidence() {
+  const e = valid();
+  const settings = { title: "Settings - Task Board", url: "http://localhost:5000/#/settings" };
+  const taskBoard = { title: "Task Board", url: "http://localhost:5000/#/" };
+  e.page.id = 2;
+  e.main.windows = [settings, taskBoard];
+  e.main.queries[2].value = structuredClone(e.main.windows);
+  e.main.devtools = [{ ...taskBoard, devToolsOpened: true }, { ...settings, devToolsOpened: false }];
+  e.main.queries.push({ expression: "electron.BrowserWindow.getAllWindows().map(w => w.webContents.isDevToolsOpened())",
+    value: structuredClone(e.main.devtools) });
+  e.calls = e.calls.map(call => ({ ...call, args: { ...call.args, pageId: 2 } }));
+  e.ui = { ...e.ui, heading: "Tasks" };
+  e.calls[3].text = `\`\`\`json\n${JSON.stringify(e.ui)}\n\`\`\``;
+  e.rendererOutput = "msgid=1 [hmr] hot update 1";
+  e.rendererPages = [
+    "## Pages",
+    "1: Settings - Task Board (http://localhost:5000/#/settings) [selected]",
+    "2: Task Board (http://localhost:5000/#/)",
+    "## Third-party developer tools",
+    "No third-party developer tools available.",
+  ].join("\n");
+  return e;
+}
+
+test("windows scenario checks exact provider page listing and observed DevTools", () => {
+  const e = windowsEvidence();
+  verifyScenario("windows", e);
+});
+
+for (const [name, change, reason] of [
+  ["a devtools target listed as a page", e => {
+    e.rendererPages = e.rendererPages.replace("## Third-party developer tools",
+      "3: DevTools (devtools://devtools/bundled/inspector.html)\n## Third-party developer tools");
+  }, /only the two business pages/u],
+  ["a wrong Settings page URL", e => {
+    e.rendererPages = e.rendererPages.replace("http://localhost:5000/#/settings", "http://localhost:5000/#/other");
+  }, /Settings page/u],
+  ["an operated page that is not the listed Task Board", e => {
+    e.rendererPages = e.rendererPages.replace("2: Task Board", "3: Task Board");
+  }, /operated renderer page/u],
+  ["claimed DevTools state without a main query", e => { e.main.queries.pop(); }, /recorded main DevTools/u],
+  ["unopened DevTools on the Task Board window", e => {
+    e.main.devtools[0].devToolsOpened = false;
+    e.main.queries.at(-1).value[0].devToolsOpened = false;
+  }, /detached DevTools/u],
+]) {
+  test(`windows rejects ${name}`, () => {
+    const e = windowsEvidence();
+    change(e);
+    assert.throws(() => verifyScenario("windows", e), reason);
+  });
+}

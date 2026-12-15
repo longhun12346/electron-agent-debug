@@ -7,14 +7,20 @@ on:
 permissions:
   contents: read
 
+# Triggered by release: published, so the Release already exists before this job runs.
+# If this job fails, the published Release can be left without assets or with partial assets.
+# Remedy: fix the cause and re-run the failed job in Actions for the same tag; publishing
+# itself is not re-triggered by release: published.
 jobs:
   package:
     if: startsWith(github.event.release.tag_name, 'skill-v')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       id-token: write
       attestations: write
+      actions: read
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name }}
     steps:
@@ -23,11 +29,38 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name }}
           persist-credentials: false
+      - name: Require a successful CI run for this release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          selected=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow CI --commit "$sha" \
+            --event push --branch main --limit 20 \
+            --json databaseId,url,headSha,headBranch,event,status,conclusion \
+            --jq ".[] | select(.headSha == \"$sha\" and .event == \"push\" and .headBranch == \"main\" and .status == \"completed\" and .conclusion == \"success\") | [.databaseId, .url] | @tsv" | head -n 1)
+          if [ -z "$selected" ]; then
+            echo "No completed successful push CI run on main for release commit $sha" >&2
+            exit 1
+          fi
+          run_id=$(printf '%s\n' "$selected" | cut -f1)
+          run_url=$(printf '%s\n' "$selected" | cut -f2)
+          echo "Adopted successful push CI run on main for $sha: id=$run_id url=$run_url"
+          {
+            echo "### Release CI gate"
+            echo "- Commit: \`$sha\`"
+            echo "- Event: \`push\` on \`main\`"
+            echo "- Run: [\`$run_id\`]($run_url)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
       - name: Install repository lock without lifecycle scripts
         run: npm ci --ignore-scripts
       - name: Verify release identity and instruction manifest
@@ -53,6 +86,51 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ATTESTATION_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
         run: |
-          gh attestation verify "$RUNNER_TEMP/electron-runtime-debug.zip" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          set -euo pipefail
+          # Attestation lookup can lag briefly after the attest step; retry with backoff and keep logs.
+          attempt=1
+          max_attempts=3
+          while true; do
+            echo "Verifying provenance (attempt $attempt/$max_attempts)"
+            if gh attestation verify "$RUNNER_TEMP/electron-runtime-debug.zip" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"; then
+              break
+            fi
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "Attestation verification failed after $max_attempts attempts" >&2
+              exit 1
+            fi
+            delay=$((attempt * 5))
+            echo "Attestation verification attempt $attempt failed; retrying in ${delay}s" >&2
+            sleep "$delay"
+            attempt=$((attempt + 1))
+          done
           cp "$ATTESTATION_BUNDLE" "$RUNNER_TEMP/electron-runtime-debug.zip.sigstore.json"
-          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/electron-runtime-debug.zip" "$RUNNER_TEMP/electron-runtime-debug.zip.sigstore.json" "$RUNNER_TEMP/SHA256SUMS"
+
+          # A failure here leaves the already-published Release without the new assets or with
+          # partial assets; fix the cause and re-run this job for the same tag.
+          # Refuse to overwrite an existing asset whose digest differs from this build.
+          mkdir -p "$RUNNER_TEMP/existing-assets"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/existing-assets.txt"
+          assets=(
+            "$RUNNER_TEMP/electron-runtime-debug.zip"
+            "$RUNNER_TEMP/electron-runtime-debug.zip.sigstore.json"
+            "$RUNNER_TEMP/SHA256SUMS"
+          )
+          for asset in "${assets[@]}"; do
+            name=$(basename "$asset")
+            new_digest=$(sha256sum "$asset" | awk '{print $1}')
+            echo "Prepared asset $name sha256=$new_digest"
+            if grep -Fxq "$name" "$RUNNER_TEMP/existing-assets.txt"; then
+              gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir "$RUNNER_TEMP/existing-assets" --clobber
+              existing_digest=$(sha256sum "$RUNNER_TEMP/existing-assets/$name" | awk '{print $1}')
+              echo "Existing asset $name sha256=$existing_digest"
+              if [ "$existing_digest" != "$new_digest" ]; then
+                echo "Refusing to overwrite existing asset $name: existing sha256=$existing_digest differs from new sha256=$new_digest" >&2
+                exit 1
+              fi
+            fi
+          done
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            "$RUNNER_TEMP/electron-runtime-debug.zip" \
+            "$RUNNER_TEMP/electron-runtime-debug.zip.sigstore.json" \
+            "$RUNNER_TEMP/SHA256SUMS"

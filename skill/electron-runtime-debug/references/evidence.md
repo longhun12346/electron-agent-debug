@@ -59,9 +59,11 @@
 - 关联 `basis` 只能声明已有业务 ID（`business-id`）或唯一输入（`unique-input`）；仍需原始证据支持。时间接近、操作 ID 相同或合并成功都不能替代它。
 - 同一文件代表一次操作；多个文件合并时操作 ID 不重复。保持输入／来源原顺序，不制造一个全局执行序列。
 - `reportedOutcome` 分别使用 `PASS`、`FAIL`、`BLOCKED`、`SKIPPED` 或 `NOT_RUN`。跳过不等于未运行或通过，`SKIPPED` 必须在 limitations 说明条件。
-- 接入前缺少身份时可令 `targets`、`entries`、`correlations` 为空，app／skill 声明 `BLOCKED`、`SKIPPED` 或 `NOT_RUN`，把缺少的信息写进 limitations；不能为通过结构校验捏造 PID/page。
+- 只要 `reportedOutcome` 任一项为 `BLOCKED`、`SKIPPED` 或 `NOT_RUN`，或 `targets` 为空，必须至少有一条非空 `limitations` 说明缺少的信息；接入前缺少身份时可令 `targets`、`entries`、`correlations` 为空，不能为通过结构校验捏造 PID/page。
+- 声明 `app` 或 `skill` 为 `PASS` 或 `FAIL` 时，`entries` 至少需要一条证据；空条目只适用于 `BLOCKED`、`SKIPPED`、`NOT_RUN`，否则结构校验拒绝。
+- 同一 `operationId` 的 `targets` 若混用多个 `generation`，`limitations` 中至少要有一条同时包含该 operation 出现过的每一个 `generation` 标识并说明跨代次原因；只写与代次标识无关的通用说明不算，结构校验会拒绝。
 
-仓库可选离线报告只检查这些结构与引用的一致性，不读取 `nativeRef`、执行工具或判定实际 PASS。`reportedOutcome` 始终是报告者的声明；独立审查实际原生记录、业务事实和限制后，才能给出验证结论。安装的 Skill 不依赖仓库辅助脚本。
+仓库可选的离线报告脚本只做结构与引用一致性检查，不判断 `limitations` 的内容语义，不读取 `nativeRef`、不执行工具，也不判定实际 PASS。`reportedOutcome` 始终是报告者的声明；独立审查实际原生记录、业务事实和限制后，才能给出验证结论。该脚本不随安装的 Skill 发布；安装后由 Agent 自查并在结论中列出 `limitations`。
 
 ## 按验收范围给结论
 

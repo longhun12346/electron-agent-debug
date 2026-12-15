@@ -89,7 +89,7 @@ export async function removeFixtureData(directory) {
   await rm(actual, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
-export async function startApp({ fault = "", store, files = {}, windowless = false, noise = 0,
+async function startAppOnce({ fault = "", store, files = {}, windowless = false, noise = 0,
   indexerPort, mainPort: selectedMainPort, rendererPort: selectedRendererPort,
   env: extra = {}, project = appRoot } = {}) {
   // Reusing owned, released ports lets one native MCP host test app restarts.
@@ -129,8 +129,26 @@ export async function startApp({ fault = "", store, files = {}, windowless = fal
     mainUrl: `http://127.0.0.1:${mainPort}`, rendererUrl: `http://127.0.0.1:${rendererPort}`,
     output: () => output,
     stop: async () => {
-      await stopTree(child);
-      await removeFixtureData(dataDir);
+      const tree = await Promise.allSettled([stopTree(child)]);
+      const data = await Promise.allSettled([removeFixtureData(dataDir)]);
+      const errors = [...tree, ...data].filter(result => result.status === "rejected").map(result => result.reason);
+      if (errors.length) throw new AggregateError(errors, "Fixture cleanup failed");
     },
   };
+}
+
+export async function startApp(options = {}) {
+  const pinned = options.mainPort !== undefined || options.rendererPort !== undefined;
+  const attempts = pinned ? 1 : 2;
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await startAppOnce(options);
+    } catch (error) {
+      lastError = error;
+      const portConflict = /address already in use|EADDRINUSE/iu.test(error.message);
+      if (pinned || !portConflict || attempt === attempts - 1) throw error;
+    }
+  }
+  throw lastError;
 }

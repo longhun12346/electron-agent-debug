@@ -61,7 +61,7 @@ async function prepareProject(name) {
   }
 }
 
-async function regress(app, main, renderer, pageId, title, runId, mainPid) {
+async function regress(app, main, renderer, pageId, title, runId) {
   renderer.evaluate(pageId, `() => {
     globalThis.__advancedTrusted = [];
     for (const type of ["input","click"]) document.addEventListener(type,
@@ -82,7 +82,7 @@ async function regress(app, main, renderer, pageId, title, runId, mainPid) {
   const tasks = JSON.parse(await readFile(path.join(app.dataDir, "tasks.json"), "utf8"));
   const page = { id: pageId, ...renderer.evaluate(pageId, "() => ({title:document.title,url:location.href})") };
   const windows = await main.query(windowsQuery);
-  const evidence = { runId, expected: { runId, mainPid, launchPid: app.child.pid, title },
+  const evidence = { runId, expected: { runId, launchPid: app.child.pid, title },
     main: { pid: await main.query("process.pid"), parentPid: await main.query("process.ppid"),
       windows, queries: main.queries },
     page, paused: main.paused, calls: renderer.calls, ui, uiCallIndex, tasks };
@@ -128,7 +128,7 @@ export async function runAdvancedScenario(name, { artifactRoot } = {}) {
       count => count === 2, "advanced task board", 10_000);
     const w = `${electron}.BrowserWindow.fromId(${window.id})`;
     const title = `advanced-${name}-${runId.slice(0, 8)}-中文`;
-    const verifyRegression = () => regress(app, main, renderer, pageId, title, runId, evidence.mainPid);
+    const verifyRegression = () => regress(app, main, renderer, pageId, title, runId);
 
     if (name === "utility-restart") {
       const query = `${electron}.app.getAppMetrics().filter(p=>p.name==="task-indexer").map(p=>p.pid)`;
@@ -319,30 +319,42 @@ export async function runAdvancedScenario(name, { artifactRoot } = {}) {
       appOutputTail: app?.output().slice(-1500) }));
     throw error;
   } finally {
+    const cleanupErrors = [];
     evidence.mainQueries = main?.queries ?? [];
     evidence.utilityQueries = utility?.queries ?? [];
     evidence.rendererCalls = renderer?.calls ?? [];
     evidence.appOutput = app?.output() ?? "";
-    await writeFile(path.join(directory, "evidence.json"), JSON.stringify(evidence, null, 2));
+    try { await writeFile(path.join(directory, "evidence.json"), JSON.stringify(evidence, null, 2)); }
+    catch (error) { cleanupErrors.push(error); }
     const cleanup = await Promise.allSettled([main?.close(), utility?.close(),
       Promise.resolve().then(() => renderer?.stop())]);
-    if (app) await app.stop();
-    if (project) await removeProject(project);
+    cleanupErrors.push(...cleanup.filter(item => item.status === "rejected").map(item => item.reason));
+    if (app) {
+      const appCleanup = await Promise.allSettled([Promise.resolve().then(() => app.stop())]);
+      cleanupErrors.push(...appCleanup.filter(item => item.status === "rejected").map(item => item.reason));
+    }
+    if (project) {
+      const projectCleanup = await Promise.allSettled([removeProject(project)]);
+      cleanupErrors.push(...projectCleanup.filter(item => item.status === "rejected").map(item => item.reason));
+    }
     if (screenshotDirectory) {
-      const actual = await realpath(screenshotDirectory);
-      assert.equal(path.dirname(actual).toLowerCase(), (await realpath(tmpdir())).toLowerCase());
-      assert.ok(path.basename(actual).startsWith("electron-advanced-shots-"));
-      await rm(actual, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      try {
+        const actual = await realpath(screenshotDirectory);
+        assert.equal(path.dirname(actual).toLowerCase(), (await realpath(tmpdir())).toLowerCase());
+        assert.ok(path.basename(actual).startsWith("electron-advanced-shots-"));
+        await rm(actual, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      } catch (error) { cleanupErrors.push(error); }
     }
-    if (!artifactRoot) {
-      const actual = await realpath(directory);
-      assert.equal(path.dirname(actual).toLowerCase(), (await realpath(tmpdir())).toLowerCase());
-      assert.ok(path.basename(actual).startsWith("electron-advanced-"));
-      if (!failure) await rm(actual, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-      else console.error(`Advanced failure evidence retained: ${actual}`);
-    }
-    const errors = cleanup.filter(item => item.status === "rejected").map(item => item.reason);
-    if (errors.length && !failure) throw new AggregateError(errors, "Advanced tool cleanup failed");
-    if (errors.length && failure) console.error(`Advanced cleanup errors: ${errors.map(error => error.message).join("; ")}`);
+    try {
+      if (!artifactRoot) {
+        const actual = await realpath(directory);
+        assert.equal(path.dirname(actual).toLowerCase(), (await realpath(tmpdir())).toLowerCase());
+        assert.ok(path.basename(actual).startsWith("electron-advanced-"));
+        if (!failure) await rm(actual, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+        else console.error(`Advanced failure evidence retained: ${actual}`);
+      }
+    } catch (error) { cleanupErrors.push(error); }
+    if (cleanupErrors.length && !failure) throw new AggregateError(cleanupErrors, "Advanced tool cleanup failed");
+    if (cleanupErrors.length && failure) console.error(`Advanced cleanup errors: ${cleanupErrors.map(error => error.message).join("; ")}`);
   }
 }

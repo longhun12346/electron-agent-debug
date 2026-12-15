@@ -76,6 +76,14 @@ test("the orchestration repository does not retain old server sources, clients o
     "tests/helpers/mcp-process.ts", "tests/helpers/fake-electron-app.cjs", "tests/helpers/isolated-runtime-guard.cjs"]) {
     await assert.rejects(lstat(path.join(root, name)), { code: "ENOENT" }, `old implementation still present: ${name}`);
   }
+  for (const name of ["runtime", "dist"]) {
+    const tracked = spawnSync("git", ["ls-files", "--", name], { cwd: root, encoding: "utf8" });
+    if (tracked.error) {
+      assert.fail(`git is required to verify that ${name}/ is not tracked (${tracked.error.code ?? "error"}: ${tracked.error.message}); install Git or run outside a stripped environment`);
+    }
+    assert.equal(tracked.status, 0, `git ls-files failed for ${name}/: ${tracked.stderr}`);
+    assert.equal(tracked.stdout.trim(), "", `tracked old build files still present under ${name}`);
+  }
   assert.deepEqual((await readdir(path.join(root, "tests"))).filter(name => name.endsWith(".test.ts")), []);
 });
 
@@ -218,4 +226,27 @@ test("build can generate a missing packaged LICENSE without weakening path check
     await readFile(path.join(directory, "LICENSE")));
   const checked = build(directory, true);
   assert.equal(checked.status, 0, checked.stderr);
+});
+
+test("build accepts angle-bracketed reference targets containing spaces", async t => {
+  const directory = await clone(t);
+  const skill = path.join(directory, "skill/electron-runtime-debug");
+  await writeFile(path.join(skill, "references/link target.md"), "# Space path target\n");
+  await writeFile(path.join(skill, "SKILL.md"), (await readFile(path.join(skill, "SKILL.md"), "utf8")) +
+    "\n[space path](<references/link target.md>)\n");
+  const result = build(directory);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(JSON.parse(await readFile(path.join(skill, "manifest.json"), "utf8")).files["references/link target.md"]);
+  const checked = build(directory, true);
+  assert.equal(checked.status, 0, checked.stderr);
+});
+
+test("build reports invalid percent-encoding in a packaged reference", async t => {
+  const directory = await clone(t);
+  const skill = path.join(directory, "skill/electron-runtime-debug");
+  await writeFile(path.join(skill, "SKILL.md"), (await readFile(path.join(skill, "SKILL.md"), "utf8")) +
+    "\n[bad](bad%zz.md)\n");
+  const result = build(directory);
+  assert.notEqual(result.status, 0, "Invalid percent-encoding was accepted");
+  assert.match(result.stderr, /Invalid percent-encoding/u);
 });

@@ -59,12 +59,15 @@ for (const filename of packageFiles.sort()) {
   if (filename.endsWith(".md")) {
     const text = contents.toString("utf8");
     const links = [
-      ...[...text.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu)].map(match => match[1]),
-      ...[...text.matchAll(/^\s*\[[^\]]+\]:\s*(\S+)/gmu)].map(match => match[1]),
+      ...[...text.matchAll(/\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/gu)].map(match => match[1] ?? match[2]),
+      ...[...text.matchAll(/^\s*\[[^\]]+\]:\s*(?:<([^>\n]+)>|(\S+))/gmu)].map(match => match[1] ?? match[2]),
     ];
     for (const href of links) {
       if (/^(?:https?:|mailto:|#)/iu.test(href)) continue;
-      const target = path.resolve(skill, path.dirname(filename), decodeURIComponent(href.split("#")[0]));
+      let decoded;
+      try { decoded = decodeURIComponent(href.split("#")[0]); }
+      catch { throw new Error(`Invalid percent-encoding in packaged reference: ${filename} -> ${href}`); }
+      const target = path.resolve(skill, path.dirname(filename), decoded);
       const relative = path.relative(skill, target);
       if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
         throw new Error(`Reference escapes instruction package: ${filename} -> ${href}`);

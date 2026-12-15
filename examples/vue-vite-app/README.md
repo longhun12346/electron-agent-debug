@@ -5,7 +5,7 @@
 
 ## 准备与运行
 
-案例依赖按自己的 lockfile 安装；外部工具需先获得安装授权，固定版本。没有工具时不自动下载或安装。
+案例依赖按自己的 lockfile 安装；外部工具需先获得安装授权；需要安装时先查询 npm 当前稳定版，核对候选版本并安装具体版本，长期配置不写 `@latest`。没有工具时不自动下载或安装。
 
 ```text
 npm ci --prefix examples/vue-vite-app
@@ -14,7 +14,7 @@ node examples/vue-vite-app/node_modules/electron/install.js
 
 当前 lock 中的 Electron 包没有 `postinstall`，而 electron-vite 启动前直接读取其 `path.txt`；只运行 `npm ci` 不足以准备二进制。第二条命令显式调用已安装、已锁定包的官方安装入口，可能下载匹配的 Electron 二进制，须包含在安装授权内。CI 将准备与回归分开，缺二进制时不能算接入/业务通过。
 
-将 `CHROME_DEVTOOLS_CLI_ENTRY` 指向已安装的 `chrome-devtools-mcp@1.15.0`：
+将 `CHROME_DEVTOOLS_CLI_ENTRY` 指向已安装的 `chrome-devtools-mcp`（实际安装版本与入口以核对结果为准）：
 
 ```powershell
 $env:CHROME_DEVTOOLS_CLI_ENTRY = '<approved-tool-directory>/node_modules/chrome-devtools-mcp/out/Default/gen/src/bin/chrome-devtools.js'
@@ -40,7 +40,7 @@ node examples/vue-vite-app/smoke.mjs healthy utility
 | preload | 实际 preload/bridge 不可用，结合两侧证据 |
 | silent-send | 真实 Sync 后核对两侧 channel 与 listenerCount，不以 timeout 单独猜原因 |
 | utility | 当前 service/PID、显式端口激活、真实索引/搜索与文件结果 |
-| windows | 两窗口与 DevTools/旧噪声下选对 Task Board |
+| windows | 两窗口与已打开 DevTools/旧噪声下选对 Task Board；reload 后断言 console 噪声，main 核对 DevTools 已打开，默认 provider 列表只含 Settings 与 Task Board 两个业务页面（已核对版本默认不列 devtools:// 目标，实际行为按安装版本核对） |
 | hmr | 隔离项目副本修改 Vue，页面更新而运行标记/main PID 不变 |
 | main-restart | 隔离副本 main 改动触发真实自动重启，新 PID/代码标记与恢复后输入 |
 | lifecycle | reload、替换窗口后重新发现页面与引用 |
@@ -54,7 +54,7 @@ node examples/vue-vite-app/smoke.mjs healthy utility
 
 默认 `npm run test:e2e` 包含上述 20 项；也可按名字单独运行。`E2E_ARTIFACT_ROOT` 可保存本次专项的私有文本证据，截图仍只由工具写入允许的系统临时目录，不因诊断目录选择而放宽 MCP roots。新增专项不暗中调用模型，不计入原 14 项真实 Agent 校准。
 
-失败前保存可用诊断/本地证据，清理本次进程与数据。测试驱动只调用官方 CLI，不实现调试协议，不能用于“补”实际 Agent 的终端能力。
+失败前保存可用诊断/本地证据，清理本次进程与数据。测试驱动调用官方 CLI 并读取 `/json/list` 就绪元数据，不实现 Inspector/CDP/WebSocket 调试协议，不能用于“补”实际 Agent 的终端能力。
 
 ## 验证边界
 

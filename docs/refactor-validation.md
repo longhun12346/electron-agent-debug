@@ -1,6 +1,8 @@
 # 3.0 重构验收记录
 
-日期：2026-12-05。**核心重构、原 14 项及新增 6 项 Windows 应用内验收已通过；合并、发布和平台终态按闭环清单独立核对。** 不声明跨平台、所有宿主或 native 现场已通过。当前闭环清单见 [refactor-closure.md](refactor-closure.md)；下文保留各阶段实际结果，不将历史状态当成当前终态。
+日期：2026-12-05。**核心重构、原 14 项及新增 6 项 Windows 应用内验收已通过；合并、发布和平台终态按闭环清单独立核对。** 不声明跨平台、所有宿主或 native 现场已通过。后续闭环清单见 [refactor-closure.md](refactor-closure.md)；下文保留各阶段实际结果，不将当时（2026-12-05）状态当成当前终态。
+
+> 本记录中的检查计数与“最终/当前”表述均为当时（2026-12-05）快照。2026-12-15 本地修复批次修改了 e2e 脚本断言，20 项脚本 e2e 尚未在新工作树上重新运行；未运行范围见 [refactor-closure.md](refactor-closure.md) 的“2026-12-15 本地修复批次”。
 
 用户选择隔离应用内测试聊天和临时项目级 Chrome MCP 后，真实工具接入与业务/故障/恢复验收通过。此前“缺可用测试宿主”的整体阻碍已解除；独立 CLI 的失败事实保留，没有改写为通过。
 
@@ -10,14 +12,14 @@
 - 移除随包 runtime/启动器；旧 src 保留到 P3 通过后才最终删除，自有 MCP/Inspector/CDP、20 个剩余旧 TS 测试及专属 helper/tsconfig 已移除。旧 native-eval TS 测试此前已由新说明材料测试替代。
 - 根目录服务/适配器依赖已去除，lockfile 只剩仓库自身，版本准备为 3.0.0。
 - 构建改为说明内容清单与 MIT notice；build/check 通过。
-- 删除旧实现后初轮 44 项通过，提交前审查为 58 项；CI 前提与窗口就绪回归加入后为 60 项。闭环补充及生命周期检查后当前为 **69 passed、0 failed、0 skipped**，包含归档、错误证据、查询/操作边界、响应关联/来源隔离、UTF-8、二进制准备、窗口就绪及原生 stdin 读取检查。
-- JavaScript 语法检查：当前 **27 个文件通过**，不是 TypeScript/运行时验证。
+- 删除旧实现后初轮 44 项通过，提交前审查为 58 项；CI 前提与窗口就绪回归加入后为 60 项。闭环补充及生命周期检查后当时为 **69 passed、0 failed、0 skipped**，包含归档、错误证据、查询/操作边界、响应关联/来源隔离、UTF-8、二进制准备、窗口就绪及原生 stdin 读取检查。
+- JavaScript 语法检查：当时 **27 个文件通过**，不是 TypeScript/运行时验证。
 - Skill Creator 校验通过；Windows 仅在验证命令使用 UTF-8，未改全局环境。
 - README、需求、架构、接入、迁移、平台描述与架构图已改为新分工；历史资料已标明不代表 3.0。
 - 旧未提交差异已保存为本地补丁，未暂存、提交或改历史。
-- 删除旧实现后原官方工具/Electron 回归为 14 项；闭环补充后的最终整轮为 **20 passed、0 failed、0 skipped、未运行 0**。包含原 main/IPC/preload、utility、窗口/旧噪声、HMR、重启/崩溃恢复与六项补充专项。
+- 删除旧实现后原官方工具/Electron 回归为 14 项；闭环补充后的当时（2026-12-05）整轮为 **20 passed、0 failed、0 skipped、未运行 0**。包含原 main/IPC/preload、utility、窗口/旧噪声、HMR、重启/崩溃恢复与六项补充专项。
 - 案例生命周期/测试驱动已移除旧 MCP 客户端；官方工具的脚本驱动不随包发布，也不作为 Agent 的隐藏补能力路径。
-- CI/发布流程已换成新清单、包/负向测试与固定外部工具回归。验收阶段未推送；随后 Draft PR 的最终 CI 已通过，见末尾远端结果。
+- CI/发布流程已换成新清单、包/负向测试与固定外部工具回归。验收阶段未推送；随后 Draft PR 的 CI 当时（2026-12-05）已通过，见末尾远端结果。
 
 ## 真实 Agent pilot：未通过
 
@@ -70,25 +72,25 @@ Agent 最终报 BLOCKED，未触发添加/搜索，任务数据仍为 2 条，�
 
 实际工具失败单列：暂停造成的 Add/Sync 交互超时、崩溃页 30 秒请求超时、一次 `list_pages` 多余参数的 schema 错误；Agent 分别观察、恢复或纠正，未重发已有副作用操作，也未换隐藏客户端。截图文件 roots 拒绝仍未放宽，内联截图可用。
 
-## 当前交付与未运行范围
+## 当时交付与未运行范围（2026-12-05 快照；后续状态见闭环清单）
 
 | 项目 | 状态 |
 | --- | --- |
-| 说明包/引用/归档及错误证据测试 | 当前 69 项通过；不代表 Agent 自主通过 |
-| 官方工具真实案例回归 | 当前 20 项脚本回归整轮通过，不是新增 Agent 校准 |
+| 说明包/引用/归档及错误证据测试 | 当时 69 项通过；不代表 Agent 自主通过 |
+| 官方工具真实案例回归 | 当时 20 项脚本回归整轮通过，不是新增 Agent 校准 |
 | 真实 Agent 正向与伪证据负向 | 原 14 项及补充 6 项校准通过，独立读取原生工具/应用事实；不计失败的 guest fill 路线 |
 | 老 src / 专属测试的最终删除 | P3 通过后已删除，并加入旧服务残留拒绝测试 |
 | CI、案例迁移 | 已改为新路线；应用内矩阵已校准，独立 CLI 自动入口仍只 healthy；HEAD `8a65fb3` 的远端 CI 7/7 成功 |
-| 推广描述/历史资料 | 已改为当前分工或标历史，未执行平台发布 |
+| 推广描述/历史资料 | 已改为当时分工或标历史，未执行平台发布 |
 | native / 多平台 / 其他宿主 | 不继承旧 MCP 通过记录；按实际范围另列 |
-| 提交、分支推送、Draft PR | 原重构已提交并推送至 `codex/orchestration-refactor-plan`；PR #13 Open / Draft，未合并 |
-| 合并 main、发布 | 未授权、未执行 |
+| 提交、分支推送、Draft PR | 当时状态：原重构已提交并推送至 `codex/orchestration-refactor-plan`；PR #13 Open / Draft，未合并。后续已合并并发布 3.0.x，见闭环清单 |
+| 合并 main、发布 | 当时未授权、未执行；后续状态见 [refactor-closure.md](refactor-closure.md) |
 
 独立 CLI 的工具限制没有通过关闭约束或隐藏客户端绕过。用户已授权应用内测试聊天与临时项目配置，此路线的持久终端和原生 MCP 已实际可用。
 
 ## 证据依据
 
-构建脚本/manifest、当前 package/lock/Skill、固定工具 schema、真实应用数据、宿主事件与 MCP 流量。
+构建脚本/manifest、当时（2026-12-05）的 package/lock/Skill、固定工具 schema、真实应用数据、宿主事件与 MCP 流量。
 重构前证据见 [orchestration-poc-report.md](orchestration-poc-report.md)，规划见 [orchestration-refactor-plan.md](orchestration-refactor-plan.md)。
 后续新增结果立即更新本记录，passed/failed/skipped/未运行分别报告。
 
@@ -98,15 +100,15 @@ Agent 最终报 BLOCKED，未触发添加/搜索，任务数据仍为 2 条，�
 - 晚附加的浏览器工具未补读一次启动错误。数据故障用不改变原数据的 reload 重现并建立新边界，空日志不判健康。
 - 本次 `getLastWebPreferences()` 不含 preload；`process.mainModule` 是 Electron 代理，path 为 `.`。已撤回从这两个字段推导真实 preload 路径的做法，改按实际 cwd/入口配置/源码确认，并禁止 `existsSync(undefined)` 假证据。
 - HMR/重启修改只在隔离项目副本进行；依赖链接先 unlink，未递归删除原 node_modules。测试服务与各案例数据按本次身份/路径清理；失败诊断只本地保留。
-- 当前官方 CLI 按实际加载脚本匹配断点，清除按已解析位置；未解析断点无法按位置清除时结束所属会话，不把清除失败当成功。依据为应用内实测及当前 Node 自带 debugger 源码。
+- 当时（2026-12-05）核对的官方 CLI 按实际加载脚本匹配断点，清除按已解析位置；未解析断点无法按位置清除时结束所属会话，不把清除失败当成功。依据为应用内实测及所核对 Node 自带的 debugger 源码。
 - 提交前审查复现旧门禁的 PID 子串、错误页面/控件、旧快照和输入顺序等反例；**已撤回旧门禁足以拒绝这些反例的判断**。修复后新增测试通过，保存的真实工具/数据审计仍通过。本轮没有重新调用模型，详见 [提交前审查](pre-release-review.md)。
 
-## 最终完成审计
+## 当时（2026-12-05）完成审计
 
-| 原目标要求 | 当前权威证据 | 结论 |
+| 原目标要求 | 当时（2026-12-05）权威证据 | 结论 |
 | --- | --- | --- |
-| 纯说明交付、版本/内容一致、无随包服务 | 当前 manifest/package/lock/插件及 67 项测试 | Done |
-| 官方工具真实回归、故障与恢复 | 当前 20 项新路线整轮结果 | 已证明脚本回归，不是新增 Agent |
+| 纯说明交付、版本/内容一致、无随包服务 | 当时 manifest/package/lock/插件及 67 项测试 | Done |
+| 官方工具真实回归、故障与恢复 | 当时 20 项新路线整轮结果 | 已证明脚本回归，不是新增 Agent |
 | 真实 Agent 使用原生终端/MCP 并拒绝伪证据 | 应用内 14 项原生工具/数据/独立审计；历史独立 CLI 仍失败 | Done：声明宿主范围 |
 | 旧自有实现/专属测试最终移除 | src、旧 TS/helper/tsconfig 不存在，新包无运行文件，残留负向通过 | Done |
 | 其他 Agent 场景校准 | 原 14 项和补充 6 项实际应用内记录 | Done：人工校准，不宣称 CLI 自动入口覆盖全部 |
@@ -134,7 +136,7 @@ Agent 最终报 BLOCKED，未触发添加/搜索，任务数据仍为 2 条，�
 
 源码显示窗口 `loadURL` 是异步的，而旧回归在 renderer 就绪之前采集 main 的窗口元数据。修订为在 renderer 就绪后，通过实际 Node CLI 重新读取并有界等待 title/URL 匹配，再保留原身份断言和查询记录校验；不直接改写期望值或放宽门禁。发生变化时记录前后窗口值，身份断言失败时输出必要的两侧观察。
 
-本地整轮实际观察到 Settings 窗口标题从初始 `Task Board` 变为 `Settings - Task Board`，确认启动窗口元数据会变化；这不冒充旧 CI 具体值的证明。新增测试继续拒绝早期快照，接受实际记录支持的就绪快照。**60 项测试与 14 项官方工具整轮通过，均 0 failed、0 skipped**。最终远端状态以该修订后的 CI/PR 为准，不提前写成通过。
+本地整轮实际观察到 Settings 窗口标题从初始 `Task Board` 变为 `Settings - Task Board`，确认启动窗口元数据会变化；这不冒充旧 CI 具体值的证明。新增测试继续拒绝早期快照，接受实际记录支持的就绪快照。**60 项测试与 14 项官方工具整轮通过，均 0 failed、0 skipped**。后续远端状态以该修订后的 CI/PR 为准，不提前写成通过。
 
 ## 已核验的远端终态与剩余闭环
 
@@ -145,13 +147,13 @@ Agent 最终报 BLOCKED，未触发添加/搜索，任务数据仍为 2 条，�
 - Windows 回归日志：**14 passed、0 failed、0 skipped**。这是脚本化官方工具回归，不是新增真实 Agent 测试。
 - PR 仍为 Open / Draft，`main` 未合入本次重构；最新 release 仍为 `skill-v1.9.0`，没有 3.0 发布。
 
-这撤回了将“远端 CI 未执行”作为当前状态的表述；前两轮失败与当时的未运行项仍保留为历史事实。上述 CI 只覆盖对应 HEAD，不证明后续未提交补丁已经通过远端 CI。
+这撤回了将“远端 CI 未执行”作为当时（2026-12-05）状态的表述；前两轮失败与当时的未运行项仍保留为历史事实。上述 CI 只覆盖对应 HEAD，不证明后续未提交补丁已经通过远端 CI。
 
 原规划 §6.1 的 utility 失败/退出/重启与 webview 等专项没有由原 14 项完整证明；文档迁移、普通 utility 搜索和窗口消歧不能代替这些实测。完整闭环须逐项保留证据，并按授权完成后续提交、CI、合并、发布及安装/平台检查。
 
 ## 本次闭环补充：本地真实组合通过，原生宿主校准待授权
 
-2026-12-05，按原规划差集新增六项官方工具专项。最终代码使用项目原 `electron-vite dev --watch` 入口、官方 Node CLI 和 Chrome DevTools MCP 1.15.0 的公开 CLI；只在必要的隔离项目副本里启用 webview 或项目 utility 恢复策略，不改原案例业务源码、不安装新依赖、不实现协议或输入客户端。
+2026-12-05，按原规划差集新增六项官方工具专项。当时（2026-12-05）代码使用项目原 `electron-vite dev --watch` 入口、官方 Node CLI 和 Chrome DevTools MCP 1.15.0 的公开 CLI；只在必要的隔离项目副本里启用 webview 或项目 utility 恢复策略，不改原案例业务源码、不安装新依赖、不实现协议或输入客户端。
 
 | 专项 | 实际结果与范围 |
 | --- | --- |
@@ -162,7 +164,7 @@ Agent 最终报 BLOCKED，未触发添加/搜索，任务数据仍为 2 条，�
 | window-visibility | main 实际隐藏/最小化；两次截图有界超时，恢复所属 BrowserWindow 后有效 PNG、真实 UI/文件回归通过，未放宽 roots |
 | js-dialog | 真实点击打开 alert；console.clear/旧输出裁剪后仍有当前 dialog；小范围 console 观察、显式 handle_dialog、新快照和真实回归通过 |
 
-**最终本地验证**：
+**当时（2026-12-05）本地验证**：
 
 - 默认官方工具回归入口的完整 20 项：**20 passed、0 failed、0 skipped、未运行 0**。不是把多轮数量相加。
 - 说明包/文档/负向/驱动记录测试：**64 passed、0 failed、0 skipped**。
@@ -171,7 +173,7 @@ Agent 最终报 BLOCKED，未触发添加/搜索，任务数据仍为 2 条，�
 
 必要私有证据在 ignored `tmp/orchestration-refactor/closure-check/`：`e2e-final.log`、`package-final.log` 与六项 `evidence.json`。新的恢复后业务回归复用现有 `verifyScenario("healthy")` 的身份/真实输入/暂停/独立文件门禁，不只信工具成功文本。
 
-早期失败单列：frame 内联 handler 被案例 CSP 禁止，已改为正常事件监听而非关闭 CSP；截图曾选到非允许目录，改用 MCP 允许的系统临时目录；alert 打开时 `list_pages` 超时，改用已有当前页面的 console/dialog 观察；webview 的初始枚举/查询通过不能证明文本输入，**已撤回更广判断**，加强后实际键盘路线通过。它们不是被跳过的用例，也没有通过放宽断言制造最终成功。
+早期失败单列：frame 内联 handler 被案例 CSP 禁止，已改为正常事件监听而非关闭 CSP；截图曾选到非允许目录，改用 MCP 允许的系统临时目录；alert 打开时 `list_pages` 超时，改用已有当前页面的 console/dialog 观察；webview 的初始枚举/查询通过不能证明文本输入，**已撤回更广判断**，加强后实际键盘路线通过。它们不是被跳过的用例，也没有通过放宽断言制造通过。
 
 **仍未通过 / 未执行**：新增 [六项原生宿主 Agent 校准](../examples/host-e2e/advanced-evals.json)、本轮新补丁的远端 CI、提交/推送、合并、3.0 发布及发布后的安装/平台同步。旧应用内 Agent 14 项仍单列，脚本 20 项不能替它们扩充计数。后续用户已明确确认本轮完整执行范围；实际结果如下，不把授权当成完成。
 
@@ -208,7 +210,7 @@ Agent 最终报 BLOCKED，未触发添加/搜索，任务数据仍为 2 条，�
 
 用户授权的新实例按更新后的 Skill 重做 guest 隔离，并完成 JS dialog。父聊天读取该聊天自身的原生记录，结合监督器保存的数据与生命周期文件独立审计：
 
-| 补充项 | 最终证明 | 结论 |
+| 补充项 | 当时（2026-12-05）证明 | 结论 |
 | --- | --- | --- |
 | same-title-windows | 两个同名同 URL 窗口按实例标记绑定；primary 真实写入一次，secondary 未收到输入 | passed |
 | utility-restart | 实际非零退出、新 PID、明确端口重新接入、索引与真实搜索一致 | passed |
@@ -221,7 +223,7 @@ Agent 最终报 BLOCKED，未触发添加/搜索，任务数据仍为 2 条，�
 
 最小化控制共调用两次，其中第一次被插入的定位中断，没有截图；不伪称仅调用一次。旧实例达到原 45 分钟上限后清理，尚未运行的 dialog 在新实例重新绑定完成；没有延长旧实例，也没有从 deadline 后不可达归因于业务。一次声明的 5 分钟定位实际约 8 分钟，累计检查不足已记录，没有重写为按时完成。
 
-必要私有审计在 ignored `tmp/orchestration-refactor/native-closure/audit.json` 及各实例原生文本/终端记录。读取器只保留截图文字/存在信息，不重新保存图片。当前本地完整包/文档/负向测试为 **67 passed、0 failed、0 skipped**，27 个 JS 文件语法、build/check、Skill Creator 校验通过。
+必要私有审计在 ignored `tmp/orchestration-refactor/native-closure/audit.json` 及各实例原生文本/终端记录。读取器只保留截图文字/存在信息，不重新保存图片。当时（2026-12-05）本地完整包/文档/负向测试为 **67 passed、0 failed、0 skipped**，27 个 JS 文件语法、build/check、Skill Creator 校验通过。
 
 测试应用、副本、数据与自有 debugger 已清理，本次三个调试端口无监听。宿主管理的 MCP 进程树终止命令被执行策略拒绝，未换壳绕过；仅撤回已核对的两个临时项目配置文件，不改全局或他人配置。宿主 MCP 生命周期回收不宣称已完成，后续单列。
 
@@ -237,4 +239,4 @@ Agent 最终报 BLOCKED，未触发添加/搜索，任务数据仍为 2 条，�
 
 合并后的 run `47536509379` 又在不同场景失败：六项说明包通过，Windows **11 passed / 1 failed / 0 skipped，后续 8 项未运行**；`main-restart` 在新 PID/revision 的等待处超时，旧页面仍可观察。PR 与 merge commit 的源码树完全一致，但不能用 PR 成功覆盖 main 的失败，3.0 尚未发布。
 
-检查 harness 与 electron-vite 两侧：提供方 watch hook 杀旧进程后立即启动新进程；原测试则在等待中反复附加仍可能是旧的 Inspector。后续本地修订先观察 websocket endpoint 身份变化才附加，附加后仍核对实际新 PID/revision，30 秒门禁不放宽；失败诊断保留 watcher 输出和最后观察。当前 **70 项本地测试及 main-restart 单项通过**，唯一旧根因仍未确定。该后续修复需要新的修复 PR 和新 main CI，不能直接推 main 或以本地通过发布。
+检查 harness 与 electron-vite 两侧：提供方 watch hook 杀旧进程后立即启动新进程；原测试则在等待中反复附加仍可能是旧的 Inspector。后续本地修订先观察 websocket endpoint 身份变化才附加，附加后仍核对实际新 PID/revision，30 秒门禁不放宽；失败诊断保留 watcher 输出和最后观察。当时（2026-12-05）**70 项本地测试及 main-restart 单项通过**，唯一旧根因仍未确定。该后续修复需要新的修复 PR 和新 main CI，不能直接推 main 或以本地通过发布。

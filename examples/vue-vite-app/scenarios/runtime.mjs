@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -52,19 +53,21 @@ export async function runRuntimeScenario(name, { project, artifactRoot, keepArti
   await mkdir(outputDir, { recursive: true });
   const options = { ...scenarioOptions[name], ...(project ? { project } : {}) };
   if (name === "utility") options.indexerPort = await freePort();
-  const app = await startApp(options);
-  let main, utility, renderer;
+  let app, main, utility, renderer;
   let succeeded = false;
-  const evidence = { runId, expected: { runId, launchPid: app.child.pid, title }, calls: [], paused: false };
+  let failure;
+  const evidence = { runId, title, calls: [] };
   try {
+    app = await startApp(options);
+    evidence.expected = { runId, launchPid: app.child.pid, title };
     main = await new NodeCliFixture(app.mainUrl).ready();
     const pid = await main.query("process.pid");
     const parentPid = await main.query("process.ppid");
     const windows = await main.query(windowQuery);
     evidence.main = { pid, parentPid, windows, queries: main.queries };
-    evidence.expected.mainPid = pid;
     if (name === "main-window") {
       evidence.mainOutput = app.output();
+      evidence.paused = main.paused;
       verifyScenario(name, evidence);
       succeeded = true;
       return evidence;
@@ -84,6 +87,11 @@ export async function runRuntimeScenario(name, { project, artifactRoot, keepArti
     if (JSON.stringify(windows) !== JSON.stringify(evidence.main.windows)) {
       console.log(JSON.stringify({ scenario: name, kind: "main-window-metadata-refreshed",
         previous: windows, current: evidence.main.windows }));
+    }
+    if (name === "windows") {
+      // Reload once so this run produces fresh console noise after the provider attached.
+      renderer.command("navigate_page", [String(pageId), "--type", "reload"]);
+      await waitUntil(() => renderer.evaluate(pageId, readUi), ui => ui.heading === "Tasks", "Task Board reloaded", 15_000);
     }
     renderer.evaluate(pageId, `() => {
       globalThis.__fixtureEvents = [];
@@ -158,6 +166,12 @@ export async function runRuntimeScenario(name, { project, artifactRoot, keepArti
     evidence.calls = renderer.calls;
     evidence.rendererOutput = renderer.command("list_console_messages", [String(pageId), "--pageSize", "50"]);
     evidence.consoleAfterIndex = renderer.calls.length - 1;
+    if (name === "windows") {
+      evidence.main.devtools = await main.query(`${electron}.BrowserWindow.getAllWindows().map(w=>({
+        title: w.getTitle(), url: w.webContents.getURL(), devToolsOpened: w.webContents.isDevToolsOpened()
+      }))`);
+      evidence.rendererPages = renderer.command("list_pages");
+    }
     evidence.mainOutput = app.output();
     evidence.mainOutputAfter = evidence.mainOutput.slice(mainOutputBoundary);
     try { evidence.tasks = JSON.parse(await readFile(path.join(app.dataDir, "tasks.json"), "utf8")); }
@@ -168,6 +182,7 @@ export async function runRuntimeScenario(name, { project, artifactRoot, keepArti
       const png = await readFile(screenshot);
       if (!png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) throw new Error("Invalid screenshot");
     }
+    evidence.paused = main.paused;
     await writeFile(path.join(outputDir, "evidence.json"), JSON.stringify(evidence, null, 2));
     try { verifyScenario(name, evidence); }
     catch (error) {
@@ -175,16 +190,38 @@ export async function runRuntimeScenario(name, { project, artifactRoot, keepArti
         windows: evidence.main.windows, page: evidence.page })}`;
       throw error;
     }
+    if (name === "healthy") {
+      await main.pause();
+      try {
+        assert.throws(() => verifyScenario(name, { ...evidence, paused: main.paused }), /paused inspection/u);
+      } finally {
+        await main.resume();
+      }
+    }
     succeeded = true;
     return evidence;
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
-    const cleanup = await Promise.allSettled([
+    const cleanupErrors = [];
+    const toolCleanup = await Promise.allSettled([
       main?.close(), utility?.close(), Promise.resolve().then(() => renderer?.stop()),
     ]);
-    await app.stop();
-    const failures = cleanup.filter(item => item.status === "rejected");
-    if (failures.length) throw new Error(`Official tool cleanup failed: ${failures.map(r => r.reason.message).join("; ")}`);
-    if (!artifactRoot && succeeded && !keepArtifacts) await cleanupArtifactDirectory(outputDir);
+    cleanupErrors.push(...toolCleanup.filter(item => item.status === "rejected").map(item => item.reason));
+    if (app) {
+      const appCleanup = await Promise.allSettled([Promise.resolve().then(() => app.stop())]);
+      cleanupErrors.push(...appCleanup.filter(item => item.status === "rejected").map(item => item.reason));
+    }
+    if (!artifactRoot && succeeded && !keepArtifacts) {
+      try { await cleanupArtifactDirectory(outputDir); }
+      catch (error) { cleanupErrors.push(error); }
+    }
     if (!succeeded) console.error(`Runtime scenario failed (${name}); local artifact directory: ${outputDir}`);
+    if (failure) {
+      if (cleanupErrors.length) console.error(`Runtime cleanup errors (${name}): ${cleanupErrors.map(error => error.message).join("; ")}`);
+    } else if (cleanupErrors.length) {
+      throw new AggregateError(cleanupErrors, `Official tool cleanup failed: ${cleanupErrors.map(error => error.message).join("; ")}`);
+    }
   }
 }

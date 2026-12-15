@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 export function chromeEntry() {
   const entry = process.env.CHROME_DEVTOOLS_CLI_ENTRY;
   if (!entry || !existsSync(entry)) {
-    throw new Error("CHROME_DEVTOOLS_CLI_ENTRY must identify an approved, installed Chrome DevTools MCP 1.15.0 CLI");
+    throw new Error("CHROME_DEVTOOLS_CLI_ENTRY must identify an approved, installed Chrome DevTools MCP CLI");
   }
   return path.resolve(entry);
 }
@@ -115,14 +115,16 @@ export class NodeCliFixture {
     this.output = "";
     this.resumeMarker = randomUUID();
     this.child.stdin.write(`exec(${JSON.stringify(`debugger; ${JSON.stringify(this.resumeMarker)}`)})\n`);
-    await waitUntil(() => this.output, text => text.includes("break in"), "Node CLI pause", 5000);
+    try { await waitUntil(() => this.output, text => text.includes("break in"), "Node CLI pause", 5000); }
+    catch (error) { throw new Error(`${error.message}; Node CLI output tail: ${this.output.slice(-1000)}`); }
     this.paused = true;
   }
   async resume() {
     if (!this.paused) return;
     this.output = "";
     this.child.stdin.write("cont\n");
-    await waitUntil(() => this.output, text => text.includes(`'${this.resumeMarker}'`), "Node CLI resume", 5000);
+    try { await waitUntil(() => this.output, text => text.includes(`'${this.resumeMarker}'`), "Node CLI resume", 5000); }
+    catch (error) { throw new Error(`${error.message}; Node CLI output tail: ${this.output.slice(-1000)}`); }
     this.paused = false;
   }
   async close() {

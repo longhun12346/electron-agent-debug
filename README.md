@@ -68,15 +68,15 @@ Use the project's own development entry point. Obtain authorization for state ch
 
 Do not omit browserUrl and accidentally start Chrome. A PID alone does not discover a custom utility inspect port. Read [integration](docs/integration.md) and the Skill's [Node CLI guide](skill/electron-runtime-debug/references/node-cli.md).
 
-1.15.0 is a reproducible validation baseline, not a permanent version requirement. Reuse an existing installation after checking the capabilities required by the task; when installation is needed, select and record a concrete stable version and obtain authorization. Do not upgrade or downgrade tools merely to match the baseline.
+Chrome DevTools MCP is not pinned to one version baseline. Reuse an existing installation after checking its declared `engines.node`, `bin`, `--help`, tool schema and safety capabilities against the task. When setup is missing or an update is requested, query the current stable `latest` from the official npm metadata (for example `npm view chrome-devtools-mcp version` or `npm view chrome-devtools-mcp dist-tags.latest`), inspect that candidate's `package.json`, `--help`, tools/schema and security capabilities, state the install location and version, obtain authorization, install that concrete version and record what was installed. Do not put `@latest` in long-lived configuration; templates describe one verified version and must be rechecked against the installed version's `--help` and `tools/list`. CI pins are reproducible test fixtures, not a user baseline.
 
-Integration starts by reusing a loaded server that matches the current Electron instance. For a globally installed Skill, prefer user-scoped MCP registration when setup is needed; Codex shares one template across scopes. The guide also covers Claude Code and native self-checks. It does not automatically install tools, edit configuration or turn declared outcomes into verified runtime results.
+Integration starts by reusing a loaded server that matches the current Electron instance. For a globally installed Skill, prefer user-scoped MCP registration when setup is needed; the guide covers Codex, Claude Code and DSH (DeepSeek Harness) configuration templates and native self-checks. DSH completed the healthy real-Agent scenario in this session; other DSH scenarios and Claude Code runtime acceptance remain unverified. The Skill does not automatically install tools, edit configuration or turn declared outcomes into verified runtime results.
 
 If setup is missing, the agent checks the project's dev entry, tools and endpoints, asks before filling only the gaps for this task, and provides a short resume prompt if the host must reload. You do not need to fill out the template yourself.
 
 ## Compatibility and safety
 
-The initial combination was exercised on Windows with persistent terminal input and local Electron development fixtures. Other hosts, platforms and Electron versions require validation; Google's Chrome support is not an Electron compatibility guarantee.
+Real-Agent runtime validation in this repository covers Codex on Windows and the DSH healthy scenario; Claude Code, other DSH scenarios, other hosts, platforms and Electron versions require their own validation. The initial combination was exercised on Windows with persistent terminal input and local Electron development fixtures; Google's Chrome support is not an Electron compatibility guarantee.
 
 The Skill is **not a security sandbox**. It no longer provides the old server's code-level loopback validation, evaluation-disable switch, target execution timeout or output byte limits. Required hard protections must come from the host or external tools; missing protections mean `BLOCKED`, not silently weaker guarantees.
 

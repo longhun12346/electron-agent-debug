@@ -68,15 +68,15 @@ Claude marketplace 插件现在只注册 Skill，**不自动注册**随包 MCP �
 
 不要省略 browserUrl 后另起 Chrome，也不要把 PID 当成 utility 自定义端口发现器。见 [接入说明](docs/integration.md) 与 [Node CLI 指南](skill/electron-runtime-debug/references/node-cli.md)。
 
-1.15.0 是可复现的验收基线，不是永久版本要求。已有安装经核对满足任务需要时复用；需要安装时选择并记录具体稳定版本，取得授权后执行，不仅为匹配基线就升级或降级工具。
+Chrome DevTools MCP 不固定单一版本基线。已有安装经核对 `engines.node` 声明、`bin`、`--help`、工具 schema 和所需安全能力满足任务时直接复用；需要首次配置／安装或用户要求更新时，先从官方 npm 元数据查询当前稳定 `latest`（例如 `npm view chrome-devtools-mcp version` 或 `npm view chrome-devtools-mcp dist-tags.latest`），核对候选版本的 `package.json`、`--help`、工具 schema 与安全能力，说明安装位置和版本、取得授权后安装该具体版本并记录实际安装版本。长期配置不写 `@latest`；模板对应当前已核对版本，使用前必须按实际安装版本的 `--help` 和 `tools/list` 重新核对。CI 锁定版本仅是可复现回归夹具，不是用户安装基线。
 
-接入先复用与当前 Electron 实例匹配的已加载服务。全局 Skill 缺接入时优先用户级注册，Codex 两种范围共用一份模板；另有 Claude Code 接入和最小真实自检。不自动安装或改配置，也不把静态检查当作真实验收。
+接入先复用与当前 Electron 实例匹配的已加载服务。全局 Skill 缺接入时优先用户级注册；接入手册覆盖 Codex、Claude Code 与 DSH（DeepSeek Harness）配置模板及最小真实自检。本会话 DSH 已完成 healthy 真实 Agent 场景；其他 DSH 场景与 Claude Code 的真实运行时验收仍未验证。不自动安装或改配置，也不把静态检查当作真实验收。
 
 如果缺接入，Agent 自查现有开发入口、工具和端点，经确认后只补本次所需；必须重载时会给出续接句。无需先找路径或复制配置模板。
 
 ## 平台与安全边界
 
-初始组合在 Windows 持久终端、本地 Electron 开发案例上试验过。其他宿主、平台和 Electron 版本需另验收；Google 对 Chrome 的支持不等于 Electron 保证。
+仓库的真实 Agent 运行时验收覆盖 Codex／Windows 与本会话的 DSH healthy 场景；Claude Code、其他 DSH 场景、其他宿主、平台和 Electron 版本需另验收。初始组合在 Windows 持久终端、本地 Electron 开发案例上试验过；Google 对 Chrome 的支持不等于 Electron 保证。
 
 Skill **不是安全沙箱**，不再实现旧服务的代码级回环校验、禁用求值开关、目标执行超时和输出字节限制。必需的硬保护应由宿主或外部工具承担；缺失则 `BLOCKED`，不能默降承诺。
 

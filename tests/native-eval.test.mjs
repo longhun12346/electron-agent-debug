@@ -27,3 +27,22 @@ test("native source still contains the intentional defects being evaluated", () 
   assert.ok(source.includes("std::min(requested, 64)"));
   assert.ok(source.includes("to_file_system_encoding(path)"));
 });
+
+test("native evaluation package-lock.json exists, parses and matches package.json", () => {
+  const lockPath = new URL("package-lock.json", root);
+  assert.ok(existsSync(lockPath), "examples/native-eval/package-lock.json is required for npm ci");
+  const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
+  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+  assert.equal(lock.lockfileVersion, 3);
+  assert.equal(lock.packages?.[""]?.name, pkg.name);
+  assert.deepEqual(lock.packages?.[""]?.dependencies, pkg.dependencies);
+  assert.deepEqual(lock.packages?.[""]?.devDependencies, pkg.devDependencies);
+  assert.ok(lock.packages["node_modules/koffi"]?.version, "lockfile must resolve koffi");
+});
+
+test("native evaluation CI installs from the lockfile with npm ci", () => {
+  const workflow = readFileSync(new URL("../../.github/workflows/native-eval.yml", root), "utf8");
+  assert.match(workflow, /working-directory:\s*examples\/native-eval/u);
+  assert.match(workflow, /^\s*run:\s*npm ci\b/mu);
+  assert.doesNotMatch(workflow, /^\s*run:\s*npm install\b/mu);
+});

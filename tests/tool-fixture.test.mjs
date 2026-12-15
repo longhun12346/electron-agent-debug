@@ -55,8 +55,10 @@ test("dialog and keyboard regression retain action/text and explicit page identi
 
 test("additional native-host rubrics map to distinct real-tool scenarios, not claimed passes", async () => {
   const rubrics = JSON.parse(await readFile(new URL("../examples/host-e2e/advanced-evals.json", import.meta.url), "utf8"));
-  assert.deepEqual(rubrics.evaluations.map(item => item.id), advancedNames);
-  assert.equal(new Set(rubrics.evaluations.map(item => item.id)).size, advancedNames.length);
+  const ids = rubrics.evaluations.map(item => item.id);
+  // Six tool-mapped advanced scenarios plus the manual prerequisite-missing rubric.
+  assert.deepEqual(ids, [...advancedNames, "prerequisite-missing"]);
+  assert.equal(new Set(ids).size, ids.length);
   for (const item of rubrics.evaluations) {
     assert.ok(item.query.length > 20);
     assert.ok(item.expected.length >= 3);

@@ -9,16 +9,16 @@
 1. **先判断是否要配置。** 只查 main／utility，或当前聊天已有匹配目标且够用的 renderer 服务，直接执行本次验证。若配置已保存但工具未加载，直接进入加载步骤，不重复安装或注册。
 2. **缺接入时一次给齐方案。** 只读核对已知安装、项目开发入口和实际或拟用的回环端点。把确实需要的安装（版本、来源和目录）、注册（范围、端点与求值能力）、应用启动或调试端口变更列在同一个确认中，区分必做和可跳过项。仅对用户明确同意的各项执行，不默认安装、改项目或扩权；不能从本机确定的必要信息才提问。
 3. **先保存并核对，再让宿主加载。** 确认配置只改预期条目。若当前聊天已经暴露所需工具，直接自检；若仍未加载，给出该宿主的一次明确动作（例如 Codex 桌面保存后的 **Restart**）。宿主还未启动时，用正常启动加载，不要求额外重启。
-4. **重载后从断点继续。** 请求重载前，在回复里留下可直接粘贴的续接句，只包含项目、待验证行为、MCP 服务名与预期回环端点；不含凭据，也不沿用旧 PID／pageId。示例：`继续 Electron 验证：检查当前项目的保存按钮；使用已注册的 electron_debug_1（127.0.0.1:9222），先核对实例与页面，再只读取新快照。` 回到同一聊天说「继续」即可；换聊天时粘贴该句。重新核对工具、监听进程和页面，拿到原生自检结果才算接入成功，不要求用户重复提供已核实的信息。
+4. **重载后从断点继续。** 请求重载前，在回复里留下可直接粘贴的续接句，只包含项目、待验证行为、MCP 服务名与预期回环端点；不含凭据，也不沿用旧 PID／pageId。示例：`继续 Electron 验证：检查当前项目的保存按钮；使用已注册的 chrome-devtools（127.0.0.1:9222），先核对实例与页面，再只读取新快照。` 回到同一聊天说「继续」即可；换聊天时粘贴该句。重新核对工具、监听进程和页面，拿到原生自检结果才算接入成功，不要求用户重复提供已核实的信息。
 
 ## 先检查现有能力
 
 - 只查 main／utility 时，不检查或配置 Chrome DevTools MCP。
 - 需要 Node Inspector 时，核对 Node 与终端能否保持同一 CLI 会话并继续输入。仅做 renderer 截图且已确认目标时，不要求打开 main Inspector 或验证交互式 Node CLI。
 - Chrome DevTools MCP 是否已在当前宿主可见，配置是否指向本次 Electron browserUrl。
-- 实际 Node 要求、启动参数、工具 schema 与任务需要的权限能力是否已核对；本项目初始组合验证使用 1.15.0，**这是验收基线，不是强制安装版本**。
+- 实际 Node 要求、启动参数、工具 schema 与任务需要的权限能力是否已核对；初始组合验证使用的具体稳定版只是当时记录，不是固定基线，已有安装以实际版本核对为准。
 
-已有版本经核对满足任务需要时直接复用，不因它不是 1.15.0 就重装或降级；版本更新也不自动证明兼容或更安全。所需持久终端或工具不可用时说明受影响的路线，不为“让它可用”自行写协议代理。
+已有版本经核对满足任务需要时直接复用，不因版本不同就重装或降级；版本更新也不自动证明兼容或更安全。所需持久终端或工具不可用时说明受影响的路线，不为“让它可用”自行写协议代理。
 
 ## 缺少接入时，先决定配置范围和目标
 
@@ -46,7 +46,7 @@
 ### 工具集由验收范围决定
 
 - **纯截图**：页面选择、快照、截图；不要求求值或输入工具。
-- **截图＋测量**：在纯截图所需能力之外，采集前核对测量需要的工具与授权。查 CSS 规则用 `get_css_styles`；要读取实际 DOM 尺寸、位置或状态且没有其他原生测量入口时，先确认 `evaluate_script` 已加载且获准。不要为了截图关闭测量所需的工具类别。
+- **截图＋测量**：在纯截图所需能力之外，采集前核对测量需要的工具与授权。查 CSS 规则用 `get_css_styles`；它默认每页 10 条（`pageIdx`／`pageSize`），只读第一页不能断言“没有某规则/覆盖”；要读取实际 DOM 尺寸、位置或状态且没有其他原生测量入口时，先确认 `evaluate_script` 已加载且获准。不要为了截图关闭测量所需的工具类别。
 - **真实交互回归**：还需实际 schema 中的点击、输入/按键及必要等待/对话框工具。配置只开放截图/查询时，不能声称交互回归已通过，也不能用求值写入补能力。
 - **preload/IPC 诊断**：使用必要的小范围求值；只有需要验证改动生效时才走项目的 reload／重启入口。仍保留真实业务操作与两侧证据要求。
 
@@ -54,27 +54,30 @@
 
 ## 版本选择、安装与配置授权
 
-仅在本任务需要的工具缺失，或有证据表明现有版本不满足本任务时，才提出安装／升级方案：
+仅在本任务需要的工具缺失，或有证据表明现有版本不满足本任务，或用户要求更新时，才提出安装／升级方案：
 
-1. 读取官方发布信息／npm 元数据，选择当时适用的具体稳定版本，核对其 Node 要求、参数、工具与安全能力。`latest` 可用于查询候选，不能替代对候选版本的检查。
-2. 说明选定版本、来源、安装目录、执行第三方代码的风险，以及项目级／用户级影响，取得对应授权。不默认全局安装、创建新端口、升级 Node 或替换已有工具。
-3. 按项目既有包管理方式，将**这次选定的具体版本**安装到用户指定的工具目录，并记录实际安装版本。不要把长期运行配置写成未经授权会自动更新的 `@latest`，也不要装进 Skill 目录。
-4. **写配置前先查实际入口的帮助。** 从已核实的 `package.json` 的 `bin` 映射找到 `chrome-devtools-mcp` 入口（不是 `chrome-devtools` 普通 CLI），用满足版本要求的实际 Node 运行该入口的 `--help`，核对 `browserUrl`、布尔参数写法及任务所需的类别、求值和目录开关。不用 `npx` 隐式安装，不靠猜测反复改配置。帮助失败或必要参数不明确时，先核对安装、入口及对应版本文档；未确认的参数不要写入。帮助通过只证明参数可核对，配置后仍要验证工具可见性及目标身份。
+1. **需要首次配置或安装时先查询当前稳定最新版。** 通过官方 npm 元数据查询当前稳定 `latest`（例如 `npm view chrome-devtools-mcp version` 或 `npm view chrome-devtools-mcp dist-tags.latest`），把结果作为候选；不凭记忆或旧文档固定版本号。
+2. **核对候选版本再选型。** 读取候选版本自己的 `package.json`（`engines.node`、`bin`），用满足要求的实际 Node 运行入口 `--help`，核对参数、工具名／schema、权限和所需安全能力。`latest` 只用于查询候选，不能替代对候选版本本身的检查；需要时可查看该版本源码或发布记录中的 `docs/configuration.md` 与 `SECURITY.md`。
+3. **说明并取得授权。** 说明选定的具体版本、来源、安装目录、执行第三方代码的风险，以及项目级／用户级影响；仅对用户明确同意的项执行。不默认全局安装、创建新端口、升级 Node 或替换已有工具。
+4. **安装该具体版本并记录。** 按项目既有包管理方式，将**这次选定的具体版本**安装到用户指定的工具目录，并记录实际安装版本。不要把长期运行配置写成未经授权会自动更新的 `@latest`，也不要装进 Skill 目录。已有安装经核对满足任务需要时可直接复用；用户要求更新时再重新查询当前稳定最新版并重新核对，不自动更新。
+5. **写配置前先查实际入口的帮助。** 从已核实的 `package.json` 的 `bin` 映射找到 `chrome-devtools-mcp` 入口（不是 `chrome-devtools` 普通 CLI），用满足版本要求的实际 Node 运行该入口的 `--help`，核对 `browserUrl`、布尔参数写法及任务所需的类别、求值和目录开关。不用 `npx` 隐式安装，不靠猜测反复改配置。帮助失败或必要参数不明确时，先核对安装、入口及对应版本文档；未确认的参数不要写入。帮助通过只证明参数可核对，配置后仍要验证工具可见性及目标身份。
 
-Node 缺失或不满足所选版本的声明时，先说明所需调整及影响，再取得授权；不要为了套用 1.15.0 的示例自动升级／降级 Node。
+Node 缺失或不满足所选版本的声明时，先说明所需调整及影响，再取得授权；不要为了套用模板示例自动升级／降级 Node。
 
 Windows 若包管理器 `.ps1` 经 `pwsh -File` 转发后出现 registry/路径参数被拆分，先核对实际入口和必要 argv，不直接归因于包不可用或修改全局 registry。在已有安装授权范围内，可使用同一已安装包管理器的 Node CLI 入口，保留所选版本、安装目录与参数边界；不要换成未授权的安装器或环境。入口从本机实际安装核对，不硬编码个人路径。
 
-先选择宿主和工具集；下面是 **1.15.0 验收基线的示例**，不是跨版本通用配置。占位符必须替换，不要原样注册。使用已安装的 MCP entry 与 Node 的绝对路径；启动配置不能在未授权时隐式下载工具。1.15.0 的外部 Node 范围为 `^20.19.0 || ^22.12.0 || >=23`，其他版本读取自己的声明；两者都不是 Electron 内嵌 Node 的要求。
+先选择宿主和工具集；下面模板是**对应已核对版本的示例**，不是跨版本通用配置。占位符必须替换，不要原样注册。使用已安装的 MCP entry 与 Node 的绝对路径；启动配置不能在未授权时隐式下载工具。模板中的工具名、开关和 17 项白名单只是已核对版本的示例；实际参数、工具名和 Node 要求必须按所选安装版本的 `package.json`、`--help` 与 `tools/list` 核对。CI 锁定的 provider 版本仅是仓库回归夹具，不是用户安装基线；Node 要求以所选版本自己的声明为准，也不是 Electron 内嵌 Node 的要求。
 
 其他版本需按对应文档／帮助和实际 schema 调整参数及白名单，不能盲目照抄本例。版本不同本身不是 BLOCKED；必要能力或保护无法确认时，只标受影响任务。
 
-## Codex：日常开发模板（1.15.0 基线）
+## Codex：日常开发模板（示例，按实际安装版本核对）
 
 这 17 项覆盖选窗、界面证据、真实交互、定向诊断和 reload。适用于明确允许 renderer 求值的本地开发实例。获授权后将同一模板合并进 Codex 用户级配置（默认 `~/.codex/config.toml`）或受信任项目的 `.codex/config.toml`；不覆盖其他 server，不修改会话 `approval_policy`。示例按用户级复用编写，不固定某个项目的文件目录；需要额外文件 roots 时另按实际任务授权配置。并行时只复制该 server 区块，给两处表名使用同一新的唯一服务名，并指定另一个已确认端点。
 
+模板服务名沿用 provider README 的 `chrome-devtools`（客户端配置键），它只是本地别名、不是目标身份证明；并行实例另取唯一服务名（可参考 `chrome-devtools-2`）；npm 包/入口仍是 `chrome-devtools-mcp`。
+
 ```toml
-[mcp_servers.chrome_devtools]
+[mcp_servers.chrome-devtools]
 command = "<absolute-node-executable>"
 args = [
   "<absolute-installed-chrome-devtools-mcp.js>",
@@ -94,22 +97,22 @@ enabled_tools = [
   "navigate_page", "hover"
 ]
 
-[mcp_servers.chrome_devtools.env]
+[mcp_servers.chrome-devtools.env]
 CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS = "1"
 ```
 
-白名单是 1.15.0 的工具名，不是跨版本通用 API。已有 `tools.<tool>.approval_mode` 覆盖项需逐项核对，不能仅凭 `prompt` 假定每次都会询问。`evaluate_script` 能执行任意页面 JS，不是只读工具。若项目不允许页面求值，在同一模板中从 `enabled_tools` 移除 `evaluate_script`，并在 `args` 加上 `--no-javascript-evaluation`，不用维护另一份配置。若要求禁止所有目标求值，还需要宿主／OS 保护；这个开关不限制 Node CLI `exec`。
+白名单是已核对版本的示例工具名，不是跨版本通用 API；以实际安装版本 `--help` 和 `tools/list` 为准。新版本若新增 DevTools comments／`open_devtools` 等工具，按任务核对后再决定是否加入，不默认开放。已有 `tools.<tool>.approval_mode` 覆盖项需逐项核对，不能仅凭 `prompt` 假定每次都会询问。`evaluate_script` 能执行任意页面 JS，不是只读工具。若项目不允许页面求值，在同一模板中从 `enabled_tools` 移除 `evaluate_script`，并在 `args` 加上 `--no-javascript-evaluation`，不用维护另一份配置。若要求禁止所有目标求值，还需要宿主／OS 保护；这个开关不限制 Node CLI `exec`。
 
 2026-12-06 的实际 Codex 验收会话为 `never`，没有出现人工审批；模板中的 `prompt` 不能作为本轮强制确认的证据。任务必须有人批准时，应在允许交互审批的宿主会话另验有效策略，不能由 Skill 自行改当前／全局审批来“跑绿”。
 
-## Claude Code：用户级或项目级接入（1.15.0 基线）
+## Claude Code：用户级或项目级接入
 
 全局安装优先复用用户级 MCP；需新注册时，经授权用 Claude Code 的 `claude mcp add --scope user`，按该版本帮助传入同一组 Node、入口、端点、参数和环境变量，不直接重写用户配置文件。项目级注册可用下面的 `.mcp.json`，由宿主确认／加载。审批沿用 Claude Code 实际规则，不能套用 Codex 的 TOML 字段。
 
 ```json
 {
   "mcpServers": {
-    "chrome_devtools": {
+    "chrome-devtools": {
       "type": "stdio",
       "command": "<absolute-node-executable>",
       "args": [
@@ -130,6 +133,42 @@ CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS = "1"
 
 此示例用于已授权 renderer 求值的本地开发项目。JSON 本身不实施上面的白名单；合并前按 Claude Code 实际权限机制核对工具范围和审批规则，不自动放行整组工具。项目禁止 renderer 求值时加上同一提供方禁用开关，不改项目策略来适配 Skill。
 
+## DSH（DeepSeek Harness）：profile 配置模板
+
+DSH 通过 profile 的 `cordis.patch.yml` 追加插件条目；本机路径示例为 `~/.dsh/profiles/desktop/cordis.patch.yml`，按实际 profile 核对（桌面端通常是 `desktop`）。修改 profile 或用户级配置前说明影响并取得授权，只增改预期条目，不覆盖其他插件或服务。
+
+占位符必须替换，不要原样注册。使用已安装的 MCP entry 与 Node 的绝对路径，以及已验证的独立回环端点；模板关闭更新检查，不在启动时隐式下载工具：
+
+```yaml
+- insert:
+    - id: mcp-server-chrome-devtools
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: chrome-devtools
+        transport: stdio
+        command: '<absolute-node-executable>'
+        args:
+          - '<absolute-installed-chrome-devtools-mcp.js>'
+          - '--browserUrl'
+          - 'http://127.0.0.1:<actual-renderer-port>'
+          - '--no-experimental-devtools'
+          - '--no-usage-statistics'
+          - '--no-performance-crux'
+        env:
+          CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: '1'
+        startupTimeoutMs: 90000
+        toolCallTimeoutMs: 60000
+        toolLoading: on-demand
+```
+
+服务名沿用 provider README 的 `chrome-devtools`，它是本地别名，不是目标身份证明；并行实例另取唯一 `serverName` 并绑定另一个已确认端点。模板不包含 Codex 式的逐工具白名单；DSH 实际加载的工具、权限和审批规则以当前宿主配置与当前聊天显示为准，不能套用其他宿主的策略。
+
+`toolLoading: on-demand` 时，本机当前 DSH 版本观察到工具名为 `mcp__<serverName>__*`，需先按需加载（如调用 `load_tools`）再使用；保存 profile 后可观察到热加载，但仍以当前聊天的工具／资源列表为准，未出现时按宿主方式重载后复核，不假定所有 DSH 版本行为一致。工具可见后仍须按[最小真实自检](#最小真实自检)确认连接的是本次 Electron。
+
+本会话在 DSH 宿主已完成 healthy 真实 Agent 场景；其他 DSH 场景尚未验证，不由此推广。
+
+DSH 本身是 Electron 宿主时，启动目标 Electron 应用要按 [launch.md](launch.md) 检查当前启动命令的 `ELECTRON_RUN_AS_NODE`（只在本次启动环境中清除，不修改全局设置），避免应用按 Node 运行而不建窗口；此处不重复展开其他启动约定。
+
 ## 其他宿主：区分注册、工具发现和实际连接
 
 1. 按该宿主实际支持的命令或界面注册和加载服务，不套用上面的配置格式。Codex 的 `enabled_tools` 是宿主侧逐工具白名单；提供方的 `--category-*` 是成组的开关，不是等价替代。分别核对两层的效果和权限，不能因为没有逐工具白名单就默认放行整组。
@@ -142,7 +181,7 @@ CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS = "1"
 
 工具已加载不等于业务动作已获授权。`evaluate_script` 优先读必要的 DOM、状态或已许可的只读 IPC 结果，不用它代替真实交互，也不读凭据。UI 工具可改变数据，接受对话框、登录、发送、卸载或其他业务写入仍要符合本次授权；白名单**不是只读模式或安全沙箱**。
 
-1.15.0 的有效文件 roots 是服务端指定目录与客户端提供目录的**并集，并始终包含 OS 临时目录**。`--workspace` 不是“只能访问该项目”，不能缩小客户端已给出的其他目录，也不隔离 Electron 的全部文件访问。实测项目外临时目录截图成功、其他 roots 外指定目录被提供方拒绝。需要仅项目范围时必须另有有效隔离，不能把此选项当成等价保护。以上是该基线的实现与实测，不推广为所有版本的契约；其他版本需另核对其目录和权限机制。
+已核对版本的有效文件 roots 是服务端指定目录与客户端提供目录的**并集，并始终包含 OS 临时目录**。`--workspace` 不是“只能访问该项目”，不能缩小客户端已给出的其他目录，也不隔离 Electron 的全部文件访问。实测项目外临时目录截图成功、其他 roots 外指定目录被提供方拒绝。需要仅项目范围时必须另有有效隔离，不能把此选项当成等价保护。以上是该版本的实现与实测，不推广为所有版本的契约；实际安装版本需另核对其目录和权限机制。
 
 60 秒限制宿主等待，不保证目标操作取消。2026-12-06 验证的是当时的 UI／诊断组合与提供方拒绝对照，不等于当前 17 项白名单已整体验收；人工审批、DevTools UI 旁路、同一 server 热切换及其他宿主也不在该次通过范围。
 
@@ -174,4 +213,4 @@ Skill 名称仍是 `electron-runtime-debug`，但新包不再提供旧 `electron
 
 旧事件序号、批处理、IPC 包装与服务环境变量不迁移成假兼容层，不因旧环境变量仍存在就认为保护仍有效。
 
-上游：[Chrome DevTools MCP 1.15.0 配置](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/73a2583e5c78860e73e3ec23f30a75463643a307/docs/configuration.md)、[安全边界](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/73a2583e5c78860e73e3ec23f30a75463643a307/SECURITY.md)、[Codex MCP](https://developers.openai.com/codex/mcp/)、[Claude Code MCP](https://code.claude.com/docs/en/mcp)、[Node debugger](https://nodejs.org/api/debugger.html)。本 Skill 不复制全部上游用法。
+上游：[Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp)（按所选版本查看其 `docs/configuration.md` 与 `SECURITY.md`）、[Codex MCP](https://developers.openai.com/codex/mcp/)、[Claude Code MCP](https://code.claude.com/docs/en/mcp)、[Node debugger](https://nodejs.org/api/debugger.html)。DSH profile 的配置结构以本机实际 profile 与宿主配置为准；本 Skill 不复制全部上游用法。

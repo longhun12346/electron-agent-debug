@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { markdownReport, summarizeEvidence } from "../scripts/summarize-evidence.mjs";
 
@@ -58,6 +59,35 @@ for (const [name, change, reason] of [
   });
 }
 
+test("PASS/FAIL claims without evidence entries are rejected", () => {
+  for (const outcome of ["PASS", "FAIL"]) {
+    const record = sample();
+    record.entries = [];
+    record.correlations = [];
+    record.reportedOutcome = { app: outcome, skill: "PASS" };
+    assert.throws(() => summarizeEvidence([record]), /require at least one evidence entry/u);
+  }
+  const blocked = sample();
+  blocked.entries = [];
+  blocked.correlations = [];
+  blocked.reportedOutcome = { app: "BLOCKED", skill: "NOT_RUN" };
+  assert.equal(summarizeEvidence([blocked]).reportedCounts.app.BLOCKED, 1);
+});
+
+test("mixed target generations need a limitation, not just per-entry generation matching", () => {
+  const record = sample();
+  record.targets[1].generation = "run-b";
+  record.entries[1].generation = "run-b";
+  record.limitations = [];
+  assert.throws(() => summarizeEvidence([record]), /Mixed target generations/u);
+  record.limitations = ["Native references require independent review"];
+  assert.throws(() => summarizeEvidence([record]), /Mixed target generations/u);
+  record.limitations = ["Renderer was restarted between run-a and run-b"];
+  const report = summarizeEvidence([record]);
+  assert.equal(report.structureValidation, "PASS");
+  assert.equal(report.operations[0].entries[1].generation, "run-b");
+});
+
 test("duplicate operation IDs cannot overwrite another source and extra fields are not copied", () => {
   assert.throws(() => summarizeEvidence([sample(), sample()]), /unique across input files/u);
   const record = sample();
@@ -75,6 +105,25 @@ test("a blocked setup can be recorded without inventing PID or page identity", (
   assert.equal(report.reportedCounts.skill.BLOCKED, 1);
   record.reportedOutcome.skill = "PASS";
   assert.throws(() => summarizeEvidence([record]), /Unknown targets/u);
+});
+
+test("blocked or not-run operations without targets still require a limitation", () => {
+  for (const outcome of [{ app: "BLOCKED", skill: "NOT_RUN" }, { app: "NOT_RUN", skill: "BLOCKED" }]) {
+    const record = sample();
+    record.targets = []; record.entries = []; record.correlations = [];
+    record.reportedOutcome = outcome;
+    record.limitations = [];
+    assert.throws(() => summarizeEvidence([record]), /limitations/u);
+    record.limitations = ["Runtime identity could not be obtained"];
+    assert.equal(summarizeEvidence([record]).structureValidation, "PASS");
+  }
+});
+
+test("blocked outcomes with targets still require a limitation", () => {
+  const record = sample();
+  record.reportedOutcome = { app: "BLOCKED", skill: "PASS" };
+  record.limitations = [];
+  assert.throws(() => summarizeEvidence([record]), /limitations/u);
 });
 
 test("Markdown reports keep supplied references and summaries as literal data", () => {
@@ -143,4 +192,29 @@ test("offline CLI reads records only, not referenced logs, and emits JSON and Ma
   const oversized = spawnSync(process.execPath, ["scripts/summarize-evidence.mjs", input], { encoding: "utf8", timeout: 5000 });
   assert.notEqual(oversized.status, 0);
   assert.ok(oversized.stderr.includes("offline input limit"));
+});
+
+test("offline CLI runs through a symlinked scripts directory", async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), "electron-evidence-link-"));
+  t.after(async () => {
+    const actual = await realpath(directory);
+    assert.equal(path.dirname(actual).toLowerCase(), (await realpath(tmpdir())).toLowerCase());
+    assert.ok(path.basename(actual).startsWith("electron-evidence-link-"));
+    await rm(actual, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
+  const link = path.join(directory, "scripts-link");
+  try {
+    await symlink(fileURLToPath(new URL("../scripts", import.meta.url)), link,
+      process.platform === "win32" ? "junction" : "dir");
+  } catch {
+    t.skip("directory symlinks are not available in this environment");
+    return;
+  }
+  const input = path.join(directory, "record.json");
+  await writeFile(input, JSON.stringify(sample()));
+  const result = spawnSync(process.execPath, [path.join(link, "summarize-evidence.mjs"), input],
+    { encoding: "utf8", timeout: 5000 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.notEqual(result.stdout.trim(), "");
+  assert.equal(JSON.parse(result.stdout).verification, "NOT_PERFORMED");
 });

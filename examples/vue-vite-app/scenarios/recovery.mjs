@@ -38,10 +38,11 @@ export async function removeProject(directory) {
 export async function runRecoveryScenario(name) {
   assert.ok(recoveryNames.includes(name));
   const marker = randomUUID();
-  const project = ["hmr", "main-restart"].includes(name) ? await copyProject() : undefined;
-  const app = await startApp(project ? { project } : {});
-  let node, renderer, restartObservation;
+  let project, app, node, renderer, restartObservation;
+  let failure;
   try {
+    project = ["hmr", "main-restart"].includes(name) ? await copyProject() : undefined;
+    app = await startApp(project ? { project } : {});
     node = await new NodeCliFixture(app.mainUrl).ready();
     const pid = await node.query("process.pid");
     assert.equal(await node.query("process.ppid"), app.child.pid);
@@ -142,7 +143,8 @@ export async function runRecoveryScenario(name) {
     }
     return { name, status: "passed" };
   } catch (error) {
-    const details = { restartObservation, appOutputTail: app.output().slice(-2000) };
+    failure = error;
+    const details = { restartObservation, appOutputTail: app?.output().slice(-2000) ?? "" };
     if (renderer) {
       try {
         const page = renderer.page();
@@ -157,10 +159,21 @@ export async function runRecoveryScenario(name) {
     error.message += `\nFixture diagnostics: ${JSON.stringify(details).slice(0,3000)}`;
     throw error;
   } finally {
+    const cleanupErrors = [];
     const cleanup = await Promise.allSettled([node?.close(), Promise.resolve().then(() => renderer?.stop())]);
-    await app.stop();
-    if (project) await removeProject(project);
-    const failures = cleanup.filter(item => item.status === "rejected");
-    if (failures.length) throw new Error(`Recovery fixture tool cleanup failed: ${failures.map(r => r.reason.message).join("; ")}`);
+    cleanupErrors.push(...cleanup.filter(item => item.status === "rejected").map(item => item.reason));
+    if (app) {
+      const appCleanup = await Promise.allSettled([Promise.resolve().then(() => app.stop())]);
+      cleanupErrors.push(...appCleanup.filter(item => item.status === "rejected").map(item => item.reason));
+    }
+    if (project) {
+      const projectCleanup = await Promise.allSettled([removeProject(project)]);
+      cleanupErrors.push(...projectCleanup.filter(item => item.status === "rejected").map(item => item.reason));
+    }
+    if (failure) {
+      if (cleanupErrors.length) console.error(`Recovery cleanup errors (${name}): ${cleanupErrors.map(error => error.message).join("; ")}`);
+    } else if (cleanupErrors.length) {
+      throw new AggregateError(cleanupErrors, `Recovery fixture tool cleanup failed: ${cleanupErrors.map(error => error.message).join("; ")}`);
+    }
   }
 }

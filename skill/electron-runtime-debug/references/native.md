@@ -45,7 +45,7 @@ JS 与原生观察各有范围，先记录：
 
 ## 4. 附加调试器（Windows）
 
-经用户同意后，在后台启动调试服务端，目标进程会被暂停：
+经用户同意后，在后台启动调试服务端并按下述门禁连接；使用 mcp-windbg 时按下一节的 `break_in` 与暂停说明确认目标实际状态：
 
 ```text
 cdb -server npipe:pipe=eadbg -noio -pd -lines -p <主进程 pid>
@@ -62,7 +62,7 @@ cdb -server npipe:pipe=eadbg -noio -pd -lines -p <主进程 pid>
 - 旧版本、缺少该参数，或无法确认敏感输出会在进入上下文前被处理时，**BLOCKED 此 MCP 路线**。可以使用已有 cdb CLI 做获授权的定点观察，但不执行全量环境命令；不要拿真实凭据试验过滤器。
 - 若任务确需额外过滤，必须先以不含真实秘密的样例验证对应工具的过滤与失败处理。未验证的正则示例、`include_modules: false` 或“事后少引用”都不是防泄漏保证。
 
-符合门禁后，用 `open_cdb_remote` 连 `npipe:Pipe=eadbg,Server=.`，显式传 `include_environment: false`。该参数不授予暂停/恢复权限；目标状态仍需实际观察。
+符合门禁后，用 `open_cdb_remote` 连 `npipe:Pipe=eadbg,Server=.`，显式传 `include_environment: false`。该参数不授予暂停/恢复权限；目标状态仍需实际观察。已核对的 v1.7.0 中 `open_cdb_remote` 的 `break_in` 默认 `false`，附加时目标可能仍在运行，也不一定有初始 triage 输出；需要停住目标时显式传 `break_in: true`。不得仅因没有初始 triage 或目标未暂停就判定附加失败或符号未加载；符号是否加载以 `.sympath`／`.srcpath`、`.reload /f` 后 `lm m <模块>` 显示 `private pdb symbols` 为准。
 
 - `-server` 必须是第一个参数；`-noio` 让服务端后台运行时不用保持 stdin；`-pd` 让退出时不终止被调试进程。
 - 用命名管道，不要用 `tcp:port=`：TCP 会监听在 `0.0.0.0` 且没有认证，局域网内的机器能连上来控制进程。
@@ -125,7 +125,7 @@ cdb -server npipe:pipe=eadbg -noio -pd -lines -p <主进程 pid>
 原生代码空指针解引用、越界访问或 `koffi`/N-API 签名错位会导致主进程直接闪退（Windows 常见退出码 `0xC0000005`，Linux/macOS 为 `SIGSEGV`），JS 的 `try/catch` 拦不住。可复现的本地开发期崩溃**不需要提前猜行号下断点**：
 
 1. **先留 JS 侧证据**：记录真实触发操作、调用位置、必要参数、main PID、退出码与本次相关输出。
-2. **附加调试器并放行**：按第 4 / 4b 节附加（或调试器下启动）主进程，加载符号后直接 `g`（cdb）/ `continue`（gdb/lldb）让应用恢复运行。
+2. **附加调试器并放行**：按第 4 / 4b 节附加（或调试器下启动）主进程；经 mcp-windbg 附加且需要先停住目标时显式传 `break_in: true`，没有初始 triage 或未暂停不代表附加失败或符号未加载。符号加载后直接 `g`（cdb）/ `continue`（gdb/lldb）让应用恢复运行。
 3. **触发崩溃**：用 Chrome MCP 的真实操作触发；发生 Access Violation / SIGSEGV 时，在原生调试器里检查现场。只有源码/符号匹配时才把显示的行号当对应实现。
 4. **看崩溃现场**：
    - Windows（cdb）：`kP`（带参数的调用栈）、`dv`（当前帧局部变量）、`!analyze -v`（异常类型与故障地址）。
@@ -138,7 +138,7 @@ cdb -server npipe:pipe=eadbg -noio -pd -lines -p <主进程 pid>
 
 main/窗口持续无响应时，先排除调试暂停、原生对话框和业务等待；怀疑原生调用阻塞时，经授权用外部调试器抓全线程栈。Node CLI 超时本身不能证明死锁：
 
-- **Windows（cdb）**：附加后进程自动暂停，直接执行 `~*kP 20`（列出全部线程栈）与 `!locks`（查看临界区持有关系），定位卡在原生模块里的线程及源码行；查完用 `g` 放行或 `qqd` 断开。
+- **Windows（cdb）**：抓栈前先让目标停住；经 mcp-windbg 附加时显式传 `break_in: true`（v1.7.0 默认 `false`，附加时目标可能仍在运行；无初始 triage 或未暂停不是附加失败或符号未加载，以实际命令输出为准），然后执行 `~*kP 20`（列出全部线程栈）与 `!locks`（查看临界区持有关系），定位卡在原生模块里的线程及源码行；查完用 `g` 放行或 `qqd` 断开。
 - **Linux / macOS（gdb / lldb）**：
   - gdb：`thread apply all bt`
   - lldb：`thread backtrace all`

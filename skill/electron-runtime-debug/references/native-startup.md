@@ -12,7 +12,7 @@
 cdb -server npipe:pipe=eadbg -noio -pd -lines -c "bu <模块>!<函数>; g" <electron 可执行文件> <应用参数>
 ```
 
-可执行文件和它的参数写在最后。模块还没加载时 `bu` 会等它加载后生效。首次 `open_cdb_remote` 也须先满足 [native.md 的输出门禁](native.md#接入前的输出门禁)，显式 `include_environment: false`；旧版本或无法确认返回前处理时不连接真实敏感实例。连接超时后先核对本次会话/服务是否仍在，最多重试一次，不重发业务操作。由调试器启动的进程会使用调试堆，应用会变慢。
+可执行文件和它的参数写在最后。模块还没加载时 `bu` 会等它加载后生效。首次 `open_cdb_remote` 也须先满足 [native.md 的输出门禁](native.md#接入前的输出门禁)，显式 `include_environment: false`；旧版本或无法确认返回前处理时不连接真实敏感实例。已核对的 mcp-windbg v1.7.0 中 `open_cdb_remote` 默认 `break_in: false`，附加时目标可能仍在运行、也没有初始 triage 输出；需要先停住目标时显式传 `break_in: true`，不得把未暂停或缺少初始 triage 误判为附加失败或符号未加载。连接超时后先核对本次会话/服务是否仍在，最多重试一次，不重发业务操作。由调试器启动的进程会使用调试堆，应用会变慢。
 
 ## 用 `--inspect-brk`
 

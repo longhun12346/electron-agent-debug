@@ -6,7 +6,7 @@
 $env:ELECTRON_E2E_MAIN_URL = 'http://127.0.0.1:<actual-main-port>'
 $env:ELECTRON_E2E_CDP_URL = 'http://127.0.0.1:<actual-browser-port>'
 $env:ELECTRON_E2E_PAGE_TITLE = '<actual-window-title>'
-$env:CHROME_DEVTOOLS_CLI_ENTRY = '<approved-chrome-devtools-mcp-1.15.0>/out/Default/gen/src/bin/chrome-devtools.js'
+$env:CHROME_DEVTOOLS_CLI_ENTRY = '<approved-chrome-devtools-mcp-install-dir>/out/Default/gen/src/bin/chrome-devtools.js'
 npm run test:e2e:external
 ```
 

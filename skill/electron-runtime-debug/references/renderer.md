@@ -6,7 +6,7 @@ Chrome DevTools MCP 正式支持范围不等于 Electron 官方兼容保证。�
 
 先 `list_pages`，按当前窗口的 title / URL 选择；重名或多个候选必须消歧，DevTools 页面不是业务窗口。BrowserWindow ID、webContents ID、CDP target ID 和 MCP `pageId` 不可互换。
 
-本指南的工具形状来自 1.15.0；以宿主实际暴露的 schema 为准，不能给其他版本硬塞字段。工具名前缀由宿主决定，必须确认提供方是 Chrome DevTools MCP。
+本指南的工具形状与参数示例来自已核对版本的实测；以实际安装版本的 `--help`、`tools/list` 和宿主实际暴露的 schema 为准，不能给其他版本硬塞字段。工具名前缀由宿主决定，必须确认提供方是 Chrome DevTools MCP。
 
 ### 同名窗口、frame 与 webview
 
@@ -14,7 +14,7 @@ Chrome DevTools MCP 正式支持范围不等于 Electron 官方兼容保证。�
 
 同源 iframe 的控件可出现在父页面快照中；已验证按父 pageId 和新 uid 真实输入/点击，再检查子 frame 结果。跨源 frame、不同嵌入方式和 Electron 版本仍须按场景验证，不能把 frame 编号当 pageId。
 
-Chrome DevTools MCP 1.15.0 默认不把 `webview` 当普通 page。需要它时，先核对 main 的实际 guest webContents/type/URL；该版本显式选项 `--experimentalIncludeAllPages` 默认 false。经授权为所属工具会话启用后重新 `list_pages`，仍须验证 guest URL、身份和控件，不能把宿主页面的成功当 guest 成功。不自动改全局配置，也不把实验选项当稳定的全版本保证。
+Chrome DevTools MCP 默认不把 `webview` 当普通 page，已核对版本的显式选项 `--experimentalIncludeAllPages` 默认 false；实际默认行为与参数以安装版本的 `--help` 和 schema 为准。需要它时，先核对 main 的实际 guest webContents/type/URL；经授权为所属工具会话启用后重新 `list_pages`，仍须验证 guest URL、身份和控件，不能把宿主页面的成功当 guest 成功。不自动改全局配置，也不把实验选项当稳定的全版本保证。
 
 本次多目标案例中，guest 文本框的 `fill` 返回成功却仍为空；控制定位还发现文本写到了宿主新增框，单独通过 main 聚焦 guest 也没有解决。因此该组合先显式 `select_page` 选择当前 guest（需要显示时经授权 `bringToFront:true`），从新快照取 uid，真实 `click` 文本框后再 `type_text(text:<本次值>)`；不要先执行已知不兼容的 `fill` 再盲目补输入。返回宿主后同样显式选页并真实点击待输入字段，不只依赖之前的焦点。
 
@@ -23,9 +23,9 @@ Chrome DevTools MCP 1.15.0 默认不把 `webview` 当普通 page。需要它时�
 ## 快照、输入和等待
 
 1. `take_snapshot` 提供当前 `pageId`，读取对应元素的 uid。
-2. `fill` / `click` / `press_key` 每次显式提供 pageId，使用当前快照的 uid；输入数据必须属于本次回归。
+2. `fill` / `click` 每次显式提供 pageId，并使用当前快照的 uid；`press_key` 只需 `key` 和 pageId，不需要 uid；输入数据必须属于本次回归。参数以宿主实际 schema 为准。
 3. 之后等业务结果，不以“Successfully clicked”判定成功：
-   - `wait_for` 提供有辨识度的 `text`，需要可见结果时设 `visible:true`。
+   - `wait_for` 的 `text` 是必填的字符串数组，放入有辨识度的文本；需要可见结果时设 `visible:true`。
    - `take_snapshot` / 小型只读 `evaluate_script` 核对最终状态。
    - 必要时 `take_screenshot` 保存视觉证据。
 4. 操作与页面结果都必须来自本次运行；reload、窗口替换、崩溃或重连后重新 `list_pages` 与快照，不跨代复用 pageId/uid。
@@ -34,7 +34,7 @@ Chrome DevTools MCP 1.15.0 默认不把 `webview` 当普通 page。需要它时�
 
 不要用 `evaluate_script` 中的 DOM `.click()`、`dispatchEvent`、直接赋 input.value 或调用业务桥接写 API 代替真实交互。它们可能绕过遮罩、disabled、输入事件和组件更新。
 
-悬停菜单、提示或悬停态样式用当前快照的 `uid` 调 `hover`，随后核对实际可见内容或状态；不要直接触发事件。追 CSS 原因时用 `get_css_styles` 读取该元素生效和被覆盖的规则，配合截图或定向尺寸测量，不把规则存在当成布局通过。
+悬停菜单、提示或悬停态样式用当前快照的 `uid` 调 `hover`，随后核对实际可见内容或状态；不要直接触发事件。追 CSS 原因时用 `get_css_styles` 读取该元素生效和被覆盖的规则；它默认每页 10 条（`pageIdx`／`pageSize`），只看第一页不能断言“没有某规则”或“没有覆盖”，需要时翻页或调整 `pageSize`，配合截图或定向尺寸测量，不把规则存在当成布局通过；参数以实际 schema 为准。
 
 ### 实现后对照设计稿
 
@@ -77,7 +77,7 @@ attach 之前的启动错误未必会补读。需要重现时，在授权范围�
 
 怀疑白屏或交互失败来自文档、脚本、样式或接口加载时，对正确页面用 `list_network_requests`，按 `resourceTypes` 和 `pageSize` 缩小范围，默认不混入旧导航请求。核对本次操作与相关请求的方法、状态或失败结果；不要输出含会话信息的完整 URL，也不为取状态读取请求头或正文。没有请求不等于没有 IPC，也不覆盖 main／utility 发起的网络请求。
 
-需要验证 preload 或页面改动生效且 HMR 不足时，可在授权范围内对当前页面用 `navigate_page(type:"reload")`，先确认不会丢失用户未保存状态；不传 `initScript` 或换成任意 URL。随后重新发现页面和快照、重建日志边界，再做真实回归。应用内导航仍用实际控件，不用 `navigate_page` 代替。
+需要验证 preload 或页面改动生效且 HMR 不足时，可在授权范围内对当前页面用 `navigate_page(type:"reload")`，先确认不会丢失用户未保存状态；`navigate_page` 的 `handleBeforeUnload` 默认 `"accept"`，页面可能有未保存状态时应显式传 `"dismiss"` 或先确认/保存，避免直接丢弃；不传 `initScript` 或换成任意 URL。参数以实际 schema 为准。随后重新发现页面和快照、重建日志边界，再做真实回归。应用内导航仍用实际控件，不用 `navigate_page` 代替。
 
 main / utility 的日志边界与 renderer 消息编号不是同一序号。时间接近不证明一次 IPC 往返，结合请求/业务标记、源码与实际返回状态，见 [evidence.md](evidence.md)。
 

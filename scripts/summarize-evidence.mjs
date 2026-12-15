@@ -1,7 +1,7 @@
 // Offline, declared-evidence report. Never executes tools or reads referenced artifacts.
 import { readFile, stat } from "node:fs/promises";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const sources = new Set(["node-cli", "chrome-devtools-mcp", "app-log", "storage", "native-debugger"]);
 const outcomes = new Set(["PASS", "FAIL", "BLOCKED", "SKIPPED", "NOT_RUN"]);
@@ -14,6 +14,16 @@ export function validateEvidence(record) {
   requireValue(text(record.operationId) && text(record.expected), "Operation ID and expected behavior are required");
   requireValue(object(record.reportedOutcome) && outcomes.has(record.reportedOutcome.app) &&
     outcomes.has(record.reportedOutcome.skill), "App and Skill outcomes must be reported separately");
+  requireValue(Array.isArray(record.limitations) && record.limitations.every(text), "Limitations must be an array of non-empty strings");
+  const unresolvedOutcomes = ["BLOCKED", "SKIPPED", "NOT_RUN"];
+  const outcomeIncomplete = unresolvedOutcomes.includes(record.reportedOutcome.app) ||
+    unresolvedOutcomes.includes(record.reportedOutcome.skill);
+  if (record.reportedOutcome.app === "SKIPPED" || record.reportedOutcome.skill === "SKIPPED") {
+    requireValue(record.limitations.length > 0, "Skipped operations must explain their condition in limitations");
+  } else if (outcomeIncomplete) {
+    requireValue(record.limitations.length > 0,
+      "Blocked or not-run outcomes must explain the missing information in limitations");
+  }
   requireValue(Array.isArray(record.targets), "Targets must be an array; never invent unknown runtime identities");
   if (record.targets.length === 0) requireValue(
     ["BLOCKED", "SKIPPED", "NOT_RUN"].includes(record.reportedOutcome.app) &&
@@ -49,14 +59,19 @@ export function validateEvidence(record) {
       Number.isFinite(Date.parse(entry.observedAt)), "Observation time must be an ISO date with timezone, or omitted");
     entries.set(entry.id, entry);
   }
+  const claimsOutcome = ["PASS", "FAIL"].includes(record.reportedOutcome.app) ||
+    ["PASS", "FAIL"].includes(record.reportedOutcome.skill);
+  requireValue(!claimsOutcome || record.entries.length > 0,
+    "PASS or FAIL outcomes require at least one evidence entry; use BLOCKED, SKIPPED or NOT_RUN when no evidence exists");
   requireValue(Array.isArray(record.correlations), "Correlations must be an array");
   for (const link of record.correlations) {
     requireValue(object(link) && entries.has(link.from) && entries.has(link.to) && link.from !== link.to, "Correlation references must resolve to distinct evidence entries");
     requireValue(["business-id", "unique-input"].includes(link.basis) && text(link.value), "Correlation needs a business ID or unique input, not timestamp proximity");
   }
-  requireValue(Array.isArray(record.limitations) && record.limitations.every(text), "Limitations must be an array of non-empty strings");
-  if (record.reportedOutcome.app === "SKIPPED" || record.reportedOutcome.skill === "SKIPPED") {
-    requireValue(record.limitations.length > 0, "Skipped operations must explain their condition in limitations");
+  const generations = [...new Set(record.targets.map(target => target.generation))];
+  if (generations.length > 1) {
+    requireValue(record.limitations.some(limitation => generations.every(generation => limitation.includes(generation))),
+      "Mixed target generations within one operation require a limitation naming every generation");
   }
   return record;
 }
@@ -111,7 +126,20 @@ export function markdownReport(report) {
   return `${lines.join("\n")}\n`;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+function samePath(left, right) {
+  return process.platform === "win32" ? left.toLowerCase() === right.toLowerCase() : left === right;
+}
+
+function invokedAsEntry(argv = process.argv) {
+  if (import.meta.main !== undefined) return import.meta.main;
+  if (!argv[1]) return false;
+  let invoked;
+  try { invoked = realpathSync(argv[1]); }
+  catch { throw new Error("Cannot resolve the invoked script path"); }
+  return samePath(invoked, realpathSync(fileURLToPath(import.meta.url)));
+}
+
+if (invokedAsEntry()) {
   try {
     const args = process.argv.slice(2);
     let format = "json";

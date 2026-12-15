@@ -1,5 +1,15 @@
 # 版本记录
 
+## 3.0.7 (2026-12-15)
+
+- 收紧证据门禁：host PID 证据要求宿主会话边界，脚本回归从真实 `paused` 状态取证并补真实暂停自检，离线证据结构校验拒绝零证据的 PASS／FAIL、任一 `reportedOutcome` 为 `BLOCKED`／`SKIPPED`／`NOT_RUN` 或 `targets` 为空却没有非空 `limitations`、以及未说明跨代次混用（至少一条 `limitations` 须同时包含所有出现过的 generation 标识）；host 自动入口改为消费隔离 `CODEX_HOME` 的 rollout 记录并在缺失时报告前提缺失，补前提缺失校准 rubric；夹具清理失败不再掩盖原错误。
+- 修正文档与发布追踪：历史案例的安装段落改为 3.0 纯说明口径，安装命令测试已不再依赖未纳入版本库的本地 `TODO.md`；统一过期状态陈述；原生评估 CI 使用锁文件、固定 action 与权限／超时，发布流程要求同提交 CI 成功。
+- 同步 Skill 参考与仓库声明：renderer 的 `get_css_styles` 分页、`click`／`fill`／`press_key` 参数与 `wait_for`／`navigate_page` 说明，mcp-windbg `open_cdb_remote` 的 `break_in` 默认值，native-eval 与案例数字、历史快照措辞。
+- 20 项脚本 e2e 已在本机使用已安装的官方 chrome-devtools-mcp CLI 完整运行通过；host 自动入口、其他宿主场景与 CI 仍待真实宿主和远端验证；本会话另完成 DSH（DeepSeek Harness）宿主的 healthy 真实 Agent 场景，其他 DSH 场景未验证。
+- 版本策略改为版本中立：首次配置或安装时查询 npm 当前稳定最新版，核对候选 `package.json`（`engines.node`、`bin`）、`--help`、工具 schema 与安全能力，说明并取得授权后安装该具体版本，不在长期配置写 `@latest`，记录实际安装版本；已有安装经核对可复用，用户要求更新时再重新解析核对。模板中的工具名与开关注明改为对应已核对版本的示例，以实际安装版本 `--help` 和 `tools/list` 为准；上游文档链接改为仓库通用入口，CI 锁定版本仅作可复现回归夹具。
+- 补充 DSH（DeepSeek Harness）宿主章节与 profile `cordis.patch.yml` 配置模板（stdio、绝对 Node/入口路径、端点、关闭更新检查/usage/CrUX 参数、超时与 `toolLoading: on-demand`），并同步 README、接入文档与平台描述的宿主支持说明；不新增依赖。
+- 不新增调试器、依赖或协议客户端。
+
 ## 3.0.6 (2026-12-10)
 
 - 将 `koffi`／`.node` 返回值异常与可复现的本地原生崩溃纳入 Skill 发现描述；在中英 README 和平台描述前置从 JS 调用跟到 C/C++、回到应用复验的示例。

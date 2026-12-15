@@ -2,18 +2,18 @@
   "schemaVersion": 2,
   "kind": "instruction-only",
   "name": "electron-runtime-debug",
-  "skillVersion": "3.0.6",
+  "skillVersion": "3.0.7",
   "files": {
     "LICENSE": "680609db3446ce64c4d2f1dfbbb5d276604c4848d4011eaba070ff436c9814d8",
     "SKILL.md": "140888801b534b9f036500310d048144adf8a434d3cba24890d5b26fe8b307cf",
-    "VERSION.md": "c4880430b9361aa5116ee6082a63e52359520b31f481344dfa965682336bec6f",
-    "references/evidence.md": "f2925e8b0bb50a27c242e753a416adba7d31e4c1ee01a70873121570bb2a877a",
+    "VERSION.md": "a93361297399197e717638a6626a167ae8cfdd422f74af40c704c3cbcf23ab65",
+    "references/evidence.md": "e20562875a48fb1c823cf9df6743c49b050718555d12009630721ee3e377f105",
     "references/launch.md": "e5ea47a40a5cffa44e9415bc4e01823a21a1a734b7a3d2e42ecfc872e2f6a009",
-    "references/mcp-setup.md": "2764cd42e68ff3726e0f53f13ce5b7091ccbfc3e35c1e3c286f4cb439fb2b7de",
-    "references/native-startup.md": "3844dfec161d339073921cd633aa8d15a166d55016a6ca40b26f6b3582e1fce7",
-    "references/native.md": "e161c4b1c78f83b19c12e86046022d2a07e3121cef56b7a58a886845ce4dea32",
+    "references/mcp-setup.md": "033854537bb427921c306699beb19a6c9922a1c665fc2f41e2b9d74cef77b433",
+    "references/native-startup.md": "3338515d107510112af1b9ecdbf0b9abf40d7764ff5d1c1e9552912ee2e3411a",
+    "references/native.md": "0ddb88115dae3838aac08e56ae4c04a74c7859fdec62421e8b9bc7d9430b530f",
     "references/node-cli.md": "6d546e6e817b5b583a82f0d8834693dfdee97b6e6e547ee898ff2769decaa1d2",
-    "references/renderer.md": "266a5c0b8402f359ce483ff4f82b4566add5839986f69524161be815401d6071",
+    "references/renderer.md": "53fd91de24840322186c4b5a2aabf84322169e401fb46d179e77acfda1a51a47",
     "references/troubleshooting.md": "efa48ddfbae9491ad1ddcb352ff9f2e4fc96d06473389500f8c7572b77bf77e0"
   }
 }
