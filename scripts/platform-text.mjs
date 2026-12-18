@@ -14,9 +14,12 @@ import { fileURLToPath } from "node:url";
 // own record back through --verify: an echo that looks right in a terminal proves nothing about what was stored.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = (await readFile(path.join(root, "docs/platform-description.md"), "utf8")).replace(/\r\n/gu, "\n");
+// Preserve repository-relative previews in the source. Export and verify the same public image URLs.
+const media = "https://raw.githubusercontent.com/longhun12346/electron-agent-debug/main/assets/platform/";
 const texts = {
   brief: source.split("## 简要描述")[1]?.split("## 详细描述")[0]?.trim(),
-  detail: source.split("<!-- detail:start -->")[1]?.split("<!-- detail:end -->")[0]?.trim(),
+  detail: source.split("<!-- detail:start -->")[1]?.split("<!-- detail:end -->")[0]?.trim()
+    .replaceAll("](../assets/platform/", `](${media}`),
 };
 for (const [name, text] of Object.entries(texts)) {
   if (!text) throw new Error(`docs/platform-description.md has no ${name} description`);

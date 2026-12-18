@@ -80,11 +80,20 @@ test("platform text exports UTF-8 and accepts only an exact description roundtri
   assert.equal(detail.status, 0, detail.stderr);
   assert.ok(brief.stdout.includes("Electron"));
   assert.ok(detail.stdout.includes("纯说明 Skill"));
+  assert.ok(!detail.stdout.includes("发布维护说明"));
+  const images = [...detail.stdout.matchAll(/!\[[^\]]+\]\(([^)]+)\)/gu)].map(match => match[1]);
+  const base = "https://raw.githubusercontent.com/longhun12346/electron-agent-debug/main/assets/platform/";
+  assert.deepEqual(images, ["task-board.gif", "figma-spacing.gif", "native-trace.png"].map(name => base + name));
   const exact = invoke(["--verify"], JSON.stringify({ record: { briefDesc: brief.stdout, detailDoc: detail.stdout } }));
   assert.equal(exact.status, 0, exact.stdout);
   const wrong = invoke(["--verify"], JSON.stringify({ briefDesc: "old server description", detailDoc: detail.stdout }));
   assert.notEqual(wrong.status, 0);
   assert.equal(JSON.parse(wrong.stdout).ok, false);
+  const staleImage = invoke(["--verify"], JSON.stringify({
+    briefDesc: brief.stdout, detailDoc: detail.stdout.replace(images[0], "../assets/platform/task-board.gif"),
+  }));
+  assert.equal(staleImage.status, 1);
+  assert.match(JSON.parse(staleImage.stdout).problems[0], /^detail:/u);
 });
 
 test("runtime CI prepares the locked Electron binary before starting the app", async () => {
