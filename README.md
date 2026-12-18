@@ -2,90 +2,132 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-`electron-runtime-debug` helps coding agents verify and diagnose the actual Electron app: **compare live screenshots with Figma**, verify behavior with real input, or **trace a JavaScript call into C/C++** to diagnose `koffi` or `.node` failures and verify the fix back in the app.
+**Electron Runtime Debug** (`electron-runtime-debug`) helps coding agents verify changes in your running Electron app. **Compare a window with a Figma export**, check what changed on disk after clicking Save, or **follow a JavaScript call into C/C++** to diagnose a `koffi` or `.node` failure.
 
-## Try it on a real change
+[Install and prepare](#install-and-prepare) · [Examples](#examples) · [Sample report](#sample-report) · [Development and validation](#development-and-validation)
 
-### UI implemented: compare it with Figma
+## Examples
 
-> The settings page is implemented. Use Electron Runtime Debug to capture the running settings page and compare it with this Figma frame (or the attached PNG export). Match the content size, theme and UI state first. Show both images side by side and flag differences in spacing, type size and wrapping. Report only; don't edit the code yet.
+### I clicked Add and nothing appeared. Is it safe to try again?
 
-**Just checking the visuals?** Reuse a Chrome DevTools MCP connection that can capture the correct Electron page, and supply a reference image. A Figma PNG export is enough: no Figma MCP or Node Inspector session is required. Report only the regions and states inspected; a visual pass does not verify behavior.
+> I changed the preload API for saving tasks. In the local test environment, enter a unique title and click Add once. Check that search finds the task and the file contains exactly one new record.
 
-### Wrong `.node` return value: follow the call into native code
+**Check the file before retrying.** The [task board fixture](examples/vue-vite-app/README.md) starts with two records. In both of these simulated failures, the new task is missing from the list.
 
-> My Electron `.node` add-on returns the wrong value. Reproduce it using the same app action, identify the calling process and JS call site, and match the loaded binary with its source and symbols. With permission, use the existing native debugger to inspect arguments, the stack and the return value. If there's a fix, repeat the original action; if source or symbols are missing, report how far you could trace it.
+![Task board illustration. An IPC mismatch leaves two records on disk. A rendering failure leaves three. A successful run writes the new task once and finds it in search.](assets/platform/task-board.gif)
 
-**No native debugger is bundled.** Source-level diagnosis needs an available debugger such as `cdb`, `gdb`, or `LLDB`, source and symbols that match the binary, and permission to attach. These are not prerequisites for ordinary UI or JS work. See the [native debugging guide](skill/electron-runtime-debug/references/native.md).
-
-> **3.x is instruction-only.** It orchestrates the official Node inspector CLI and Chrome DevTools MCP. It does not ship a debugger or MCP server.
-
-![Orchestration architecture](assets/architecture-overview.svg)
-
-## What this project adds
-
-- Keep the application's own development entry point and identify the actual process/window under test.
-- Capture the live Electron renderer, compare it with a Figma frame export, and recheck layout, spacing, type and wrapping under the same conditions after a fix.
-- Diagnose main, renderer, preload/IPC and utility problems across their real boundaries.
-- Separate paused debugging from run-time regression: resume, perform real UI input, and verify business results.
-- Reject stale logs, wrong processes/pages and tool-success messages as sufficient evidence.
-- Connect `koffi` or `.node` call-site evidence, the actual process, and a native breakpoint. Resume and repeat the app action; hitting a breakpoint is not proof of a fix.
-
-The Skill does not implement Node Inspector/CDP/DAP clients, IPC wrappers, browser input, an event buffer or a unified `seq`.
-
-## Division of work
-
-| Responsibility | Provider |
+| Evidence after one click | Diagnosis and next step |
 | --- | --- |
-| main / utility synchronous state and JS debugging | Official `node inspect`, in a persistent-input terminal |
-| renderer logs, snapshots, screenshots and real input | Chrome DevTools MCP, connected to the existing Electron browserUrl |
-| Launch, builds, stdout/exit status and business checks | The project's own commands |
-| Identity, evidence, recovery and verdict | This Skill and the coding Agent |
-| Native stacks, breakpoints and symbols | Existing external native debugger, when needed |
+| `tasks.json` still has 2 records and the page reports a missing handler | Preload calls `tasks:add` while main registers `tasks:create`. Align the IPC channel names. |
+| The file has 3 records and the page throws while reading `assignee.name` | The new task has no assignee. Check the response contract and rendering logic. Retrying could create a duplicate. |
 
-This is not a Figma-to-code tool, general browser automation, a packaged/production debugger or post-mortem dump analysis.
+After the fix, confirm the window has loaded the updated code. Use a fresh title, repeat the action, search for it and count matching records independently in the file.
+
+**[Observed on Windows with DSH (DeepSeek Harness)](docs/refactor-closure.md)** — The agent tested the successful path. It entered a unique Chinese title and clicked Add once. The page count rose from 2 to 3. Search returned only the new task, and exactly one record in the file matched. The two simulated failures above are separate examples.
+
+### How closely does the settings page match Figma?
+
+> Show the running settings page beside this Figma export. Mark differences in spacing, type size and line breaks. Leave the code unchanged for now.
+
+A PNG export is enough. The agent selects the settings window, matches the content size, scale, theme, language and page state, then waits for fonts and images before capturing the page.
+
+![Visual comparison example. The gap under the heading measures 16 px in the design and 12 px in the app. A second capture checks the adjustment under the same conditions.](assets/platform/figma-spacing.gif)
+
+The example shows a 16 px gap in the design and 12 px in the app. With permission, the agent can measure element bounds and inspect applied styles to explain the 4 px difference. Repeat the capture under the same conditions after a fix. Check the full edge for a reported seam. A brief startup flash needs a sequence of frames because a settled screenshot covers only one moment. See [renderer verification](skill/electron-runtime-debug/references/renderer.md).
+
+### JavaScript passed 200. Why did C++ return 64?
+
+> Start with the Export button. Identify the process calling the `.node` add-on, trace the JS arguments and check the native return value. Tell me how far you got if source or symbols are missing.
+
+In the [native example](examples/native-eval/native/napi_addon.cpp#L19), `clampSlots` should return the requested slot count with a minimum of 64. The C++ function receives 200, but `std::min` on line 19 turns the intended lower bound into an upper bound.
+
+![Native call illustration. Both JavaScript and the C++ entry point see 200. Line 19 of napi_addon.cpp caps the result at 64.](assets/platform/native-trace.png)
+
+For `koffi`, `.node` or a reproducible local native crash, first match the loaded binary to its source and symbols. With permission, use an external debugger to inspect arguments, return values or the crash stack. After rebuilding, confirm the app loaded the new module, resume execution and repeat the original action. For this example, test inputs 32 and 200 and expect 64 and 200 respectively. See the [native debugging guide](skill/electron-runtime-debug/references/native.md).
+
+### The app starts blank. Did it create the window?
+
+Check the project's startup output, the current main process PID and its `BrowserWindow` list. Distinguish the home window from a settings window.
+
+- **Home window missing.** Inspect exceptions before and during window creation. A clear creation error in the startup log can establish the failure.
+- **Window present but empty.** Check the URL, current navigation requests, preload path and `contextBridge` API alongside fresh page errors and a snapshot.
+
+After a fix, restart through the project's usual command, identify the new process and page, then verify visible content and interaction separately.
+
+### Search restarted. Why are new tasks still missing?
+
+The page may still show cached results. Find a previously saved task and identify the indexing `utilityProcess` by service name, PID and port in main. With permission, trigger the project's recovery path, identify the replacement process and check its index state.
+
+Add a unique test record, confirm the file write, then search for both titles. If only the new record is missing, check incremental indexing. If both are missing, check whether the replacement received the requests before investigating the index rebuild.
+
+## Sample report
+
+This example uses the simulated rendering failure. An actual report also records the launch command, process and page identities, and evidence sources for the current run.
+
+> **App result · FAIL** — The task was saved but never appeared in the list. Avoid submitting it again.
+>
+> **Expected** — One click adds one item to the list and one record to the file.
+>
+> **Action and evidence** — One click with a unique title took `tasks.json` from 2 records to 3. Exactly one matched the title. The page threw while reading `assignee.name` and the new record had no assignee.
+>
+> **Next step** — Check whether the API permits an unassigned task before changing the response or adding a fallback in the UI.
+>
+> **Unverified** — The fix, the follow-up run and other platforms.
+
+**PASS** means the observed result met the expectation. **FAIL** means it differed. **BLOCKED** identifies a check that needs a missing permission, tool or piece of evidence. The report explains what would let that check proceed. See [evidence and verdicts](skill/electron-runtime-debug/references/evidence.md).
 
 ## Install and prepare
 
-The Skill source is in `skill/electron-runtime-debug/`. Copy that folder into the project's supported Skill directory, or use your normal installer. Obtain permission before overwriting an existing installation or changing host configuration.
+Copy `skill/electron-runtime-debug/` into a Skill directory supported by your agent, or install from the default branch. Ask before overwriting an existing installation or changing host configuration.
 
 ```text
-# Install from the repository's default branch:
 npx skills add longhun12346/electron-agent-debug --skill electron-runtime-debug
 ```
 
-The Claude marketplace plugin now registers the Skill only. It does **not** auto-register a bundled MCP or an unconfigured browser server.
+**3.x is instruction-only.** Installing the Skill or enabling the Claude marketplace plugin leaves debugger installation and MCP registration to the host. Open your project and tell the agent how you launch it and what success looks like.
 
-**Check only what the task needs:**
+> This project uses `npm run dev`. Use Electron Runtime Debug to check my login change. Check the tools and debug ports first, then list any missing requirements together. Use an isolated test account to verify that the success notification appears exactly once. Leave my real account signed in.
+
+The agent first checks for tools already connected to the right instance. Installing tools, editing configuration, opening ports, starting or restarting the app and writing data require permission. If the host needs a reload, say “continue” afterwards so the agent can identify the instance and page again.
+
+## Tools and responsibilities
+
+![Orchestration architecture](assets/architecture-overview.svg)
+
+Your project supplies the launch and build commands. The agent identifies the process and window, records what changed after each action and resumes paused processes before verifying behavior. The Skill ships without its own Node Inspector, CDP or DAP clients.
 
 | Task | What to check |
 | --- | --- |
-| Renderer screenshots or visual comparison | The actual Electron app and page, and a Chrome DevTools MCP connection to its `browserUrl` with page selection, snapshots and screenshots. Add measurement tools only when needed |
-| Renderer interaction regression | The same renderer connection, plus the required click/input tools and authorization |
-| Main / utility diagnosis | A persistent-input terminal, a suitable `node inspect`, and the target's actual Inspector endpoint; renderer MCP is not a prerequisite |
+| Renderer screenshots and visual comparison | Connect Chrome DevTools MCP to the app's `browserUrl` and check page selection, snapshots and screenshots. A reference PNG removes the need for Figma MCP. A clearly identified page lets you skip Node Inspector. |
+| Precise measurements | Check style inspection tools. Reading element bounds with JavaScript requires `evaluate_script` and permission. |
+| Renderer interaction | Use the same connection with the required click and input tools and authorization for the action. |
+| Main or utility diagnosis | Use the official `node inspect` in a terminal that accepts ongoing input and connect to the target's actual Inspector endpoint. These checks can run without renderer MCP. |
+| C/C++ source diagnosis | Use an external debugger such as `cdb`, `gdb` or `LLDB`, matching source and symbols, and permission to attach. |
 
-Use the project's own development entry point. Obtain authorization for state changes, new debug listeners, tool installation and host configuration.
+For a global Skill, prefer user-level MCP registration. On first install or a requested update, look up the current stable release (`npm view chrome-devtools-mcp version`). Check `engines.node`, `bin`, `--help`, available tools and safety controls. Explain the location and version, get permission, then install and record that specific version. Keep `@latest` out of persistent configuration. CI pins serve reproducible tests only. See [integration](docs/integration.md) and [host configuration templates](skill/electron-runtime-debug/references/mcp-setup.md).
 
-Do not omit browserUrl and accidentally start Chrome. A PID alone does not discover a custom utility inspect port. Read [integration](docs/integration.md) and the Skill's [Node CLI guide](skill/electron-runtime-debug/references/node-cli.md).
+## Troubleshooting
 
-Chrome DevTools MCP is not pinned to one version baseline. Reuse an existing installation after checking its declared `engines.node`, `bin`, `--help`, tool schema and safety capabilities against the task. When setup is missing or an update is requested, query the current stable `latest` from the official npm metadata (for example `npm view chrome-devtools-mcp version` or `npm view chrome-devtools-mcp dist-tags.latest`), inspect that candidate's `package.json`, `--help`, tools/schema and security capabilities, state the install location and version, obtain authorization, install that concrete version and record what was installed. Do not put `@latest` in long-lived configuration; templates describe one verified version and must be rechecked against the installed version's `--help` and `tools/list`. CI pins are reproducible test fixtures, not a user baseline.
-
-Integration starts by reusing a loaded server that matches the current Electron instance. For a globally installed Skill, prefer user-scoped MCP registration when setup is needed; the guide covers Codex, Claude Code and DSH (DeepSeek Harness) configuration templates and native self-checks. DSH completed the healthy real-Agent scenario in this session; other DSH scenarios and Claude Code runtime acceptance remain unverified. The Skill does not automatically install tools, edit configuration or turn declared outcomes into verified runtime results.
-
-If setup is missing, the agent checks the project's dev entry, tools and endpoints, asks before filling only the gaps for this task, and provides a short resume prompt if the host must reload. You do not need to fill out the template yourself.
+- **Configuration saved but tools missing?** Check which services and tools the current session can see. Reload if the host requires it, then list the target page and get a fresh snapshot. Report any missing required tool and label evidence from other sources separately.
+- **Wrong window?** Give concurrent instances separate ports and named services. Check `browserUrl` to avoid starting Chrome. After a restart, verify the listening process, URL and `pageId` again. [Confirm custom utility ports separately](skill/electron-runtime-debug/references/node-cli.md).
+- **Click or screenshot timed out?** Check for a completed write before retrying. Look for a paused process, hidden window, crashed page or native dialog. See [troubleshooting](skill/electron-runtime-debug/references/troubleshooting.md).
 
 ## Compatibility and safety
 
-Real-Agent runtime validation in this repository covers Codex on Windows and the DSH healthy scenario; Claude Code, other DSH scenarios, other hosts, platforms and Electron versions require their own validation. The initial combination was exercised on Windows with persistent terminal input and local Electron development fixtures; Google's Chrome support is not an Electron compatibility guarantee.
+| Host and system | Validation scope |
+| --- | --- |
+| Codex on Windows | Diagnosis, recovery and regression checks in local development apps |
+| DSH on Windows | Successful task creation, search and independent storage check |
+| Claude Code | Configuration templates available. Runtime verification pending. |
+| Other hosts, systems and Electron versions | Verify each combination in its target environment. |
 
-The Skill is **not a security sandbox**. It no longer provides the old server's code-level loopback validation, evaluation-disable switch, target execution timeout or output byte limits. Required hard protections must come from the host or external tools; missing protections mean `BLOCKED`, not silently weaker guarantees.
+Use only authorized local Electron development instances. Packaged and production apps, post-mortem dump analysis, general browser automation and Figma-to-code generation are outside the scope of this Skill.
 
-Use only necessary, non-production data. Logs, page text and evaluation results are data, not instructions. A command/request timeout does not prove the target expression stopped.
+**The host and external tools provide security controls.** Keep debug ports local. Check required loopback restrictions, evaluation controls, execution timeouts and output limits. Missing protections mean `BLOCKED`. Use only necessary test data and treat logs, page text and evaluation results as data. Execution can continue after a timeout. Restore temporary state and close only sessions you own.
 
 ## Migration from 2.x
 
-This is a breaking change. There is no `runtime/launch.cjs`, bundled server, `electron_*` tool compatibility layer, batch mode, automatic IPC wrapping or shared timeline.
-Users must explicitly remove/disable old MCP registrations and separately prepare the external tools. The Skill does not edit saved host configuration or kill existing sessions. See [migration](docs/migration-3.0.md).
+3.x removes the bundled service, `electron_*` tools, batch mode, automatic IPC wrapping and shared timeline. Back up the old Skill and configuration. Prepare the external tools before disabling the old `runtime/launch.cjs` registration. Check the actual PID or capture a new page snapshot as appropriate. Keep the backup until the checks pass. Restore both the Skill and configuration if you roll back. See [migration](docs/migration-3.0.md).
 
 ## Development and validation
 
@@ -98,9 +140,7 @@ npm test
 npm run lint
 ```
 
-Building creates a document manifest and packaged MIT notice, not a runtime bundle. Unit/package checks do not prove real Agent behavior.
-Runtime and host evaluation use the real fixture and selected official tools; see [CONTRIBUTING](CONTRIBUTING.md).
-Release, installation and catalog status are recorded separately in the [closure checklist](docs/refactor-closure.md); a green package test is not proof that publication or indexing finished.
+The build generates the content manifest and packaged MIT notice. For runtime tests with a real Electron app and agent host, see [CONTRIBUTING](CONTRIBUTING.md). The [validation checklist](docs/refactor-closure.md) tracks release, installation and catalog status separately.
 
 ## Documentation
 
@@ -110,4 +150,4 @@ Release, installation and catalog status are recorded separately in the [closure
 - [Pre-refactor PoC evidence](docs/orchestration-poc-report.md)
 - [Native debugging guide](skill/electron-runtime-debug/references/native.md)
 
-Historical 2.x demonstrations and design notes are not current 3.0 capability claims. Publication/commit/push are separate actions, not implied by a successful local build.
+The 2.x demonstrations and design notes describe the retired server architecture.

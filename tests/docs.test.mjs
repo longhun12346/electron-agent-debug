@@ -96,6 +96,24 @@ test("platform text exports UTF-8 and accepts only an exact description roundtri
   assert.match(JSON.parse(staleImage.stdout).problems[0], /^detail:/u);
 });
 
+test("platform detail keeps the five workflows and practical guidance in the published text", () => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, ["scripts/platform-text.mjs", "detail"],
+    { cwd: root, encoding: "utf8", timeout: 10_000 });
+  assert.equal(status, 0, stderr);
+  const sections = stdout.split(/^## /mu);
+  const cases = sections.find(section => section.startsWith("经典案例")) ?? "";
+  const workflows = cases.split(/^### /mu).slice(1);
+  for (const topic of [/tasks\.json/u, /Figma/u, /C\+\+/u, /白屏/u, /utilityProcess/u]) {
+    assert.ok(workflows.some(workflow => topic.test(workflow)), `missing workflow: ${topic}`);
+  }
+  assert.ok(workflows.length >= 5);
+  const report = sections.find(section => section.startsWith("验收报告")) ?? "";
+  for (const term of ["PASS", "FAIL", "BLOCKED", "证据", "未覆盖"]) assert.match(report, new RegExp(term, "u"));
+  for (const topic of ["依赖", "安全", "故障排除", "升级"]) {
+    assert.ok(sections.some(section => section.split("\n")[0].includes(topic)), `missing section: ${topic}`);
+  }
+});
+
 test("runtime CI prepares the locked Electron binary before starting the app", async () => {
   const workflow = await readFile(path.join(root, ".github/workflows/ci.yml"), "utf8");
   const fixture = workflow.indexOf("npm ci --prefix examples/vue-vite-app");
